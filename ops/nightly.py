@@ -1,0 +1,135 @@
+"""Build an immutable daily packet on the host, publish only explicit public outputs."""
+import argparse
+from datetime import date, datetime, timedelta
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/"experiments/001"))
+import daily
+import fetch
+
+CACHE = Path(os.environ["PAPER_CACHE"])
+REMOTE = "git@github.com:ReadbytheBeach/rsi_invest.git"
+
+
+def git(*args, data=None, directory=None, env=None):
+    return subprocess.run(["git", *args], input=data, stdout=subprocess.PIPE, check=True,
+                          timeout=90, cwd=directory or CACHE/"publisher.git", env=env).stdout
+
+
+def files(day, weekly):
+    names = [f"reports/{day}.md", f"reports/{day}.svg", "reports/latest.md",
+             f"strategies/{day}.md", f"paper/{day}.json"]
+    if weekly:
+        names.append("reports/weekly/" + date.fromisoformat(day).strftime("%G-W%V") + ".md")
+    return names
+
+
+def publish(row, folder):
+    day = row["day"]
+    names = files(day, row["weekly"])
+    repo = CACHE/"publisher.git"
+    if not repo.exists():
+        git("init", "--bare", "--object-format=sha256", str(repo), directory=CACHE)
+    git("fetch", "--no-tags", REMOTE, "refs/heads/main")
+    parent = git("rev-parse", "FETCH_HEAD").strip().decode()
+    existing = git("ls-tree", "--name-only", parent, "--", *names).decode().splitlines()
+    for name in existing:
+        if name.startswith("reports/weekly/") or name == "reports/latest.md":
+            continue
+        if git("show", parent + ":" + name) != (folder/name).read_bytes():
+            raise RuntimeError("Different record already published: " + name)
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(tmp)/"index"),
+                   GIT_AUTHOR_NAME="RSI Invest", GIT_COMMITTER_NAME="RSI Invest",
+                   GIT_AUTHOR_EMAIL="research@users.noreply.github.com",
+                   GIT_COMMITTER_EMAIL="research@users.noreply.github.com")
+        git("read-tree", parent, env=env)
+        for name in names:
+            p = folder/name
+            if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(folder.resolve()):
+                raise ValueError("Unsafe report file")
+            payload = p.read_bytes()
+            if any(key in payload for key in (b"/home/", b"/tmp/", b"PRIVATE KEY", b"github_pat_", b"ghp_", b".codex/")):
+                raise ValueError("Private field detected")
+            blob = git("hash-object", "-w", "--stdin", data=payload, env=env).strip().decode()
+            git("update-index", "--add", "--cacheinfo", "100644", blob, name, env=env)
+        tree = git("write-tree", env=env).strip().decode()
+        if tree == git("rev-parse", parent+"^{tree}").strip().decode():
+            return parent
+        sha = git("commit-tree", tree, "-p", parent, "-m", f"{day} 模拟交易与策略复盘", env=env).strip().decode()
+        git("push", REMOTE, sha + ":refs/heads/main", env=env)
+        git("fetch", "--no-tags", REMOTE, "refs/heads/main")
+        for name in names:
+            if git("show", "FETCH_HEAD:" + name) != (folder/name).read_bytes():
+                raise ValueError("Remote verification failed")
+        return sha
+
+
+def due(now):
+    if now.hour < 18 or (now.hour == 18 and now.minute < 45):
+        return str(min(now.date() - timedelta(days=1), date.fromisoformat(daily.END)))
+    return str(min(now.date(), date.fromisoformat(daily.END)))
+
+
+def execute(day, mode, now):
+    days = CACHE / "days"
+    folder = days / day
+    if not daily.ZERO <= day <= daily.END or (folder/"published").exists():
+        return
+    history = []
+    for p in sorted(days.glob("????-??-??/row.json")):
+        if p.parent.name < day:
+            history.append(json.loads(p.read_bytes()))
+    if not history and day != daily.ZERO:
+        raise ValueError("Seed missing")
+    if (folder/"row.json").exists():
+        row = json.loads((folder/"row.json").read_bytes())
+    else:
+        row = daily.collect(day, CACHE, history, offline=(mode == "seed"))
+        if day == daily.ZERO:
+            assert row["state"]["equity"] == 100000 and row["state"]["trade_count"] == 0
+        if day != daily.ZERO and (day != str(now.date()) or now.hour < 17):
+            raise ValueError("No retroactive signals")
+        folder.mkdir(exist_ok=True, parents=True)
+        daily.write(folder/"row.json", json.dumps(row, ensure_ascii=False, allow_nan=False))
+    live = daily.render(row, history, folder)
+    daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))
+    if mode == "seed":
+        for name in files(day, row["weekly"]):
+            daily.write(ROOT/name, (folder/name).read_text())
+        return
+    if now.hour < 19 and day == str(now.date()):
+        return
+    sha = publish(row, folder)
+    daily.write(folder/"published", sha+"\n")
+    print("Verified", day, sha)
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("mode", choices=["seed","scheduled"])
+    args = parser.parse_args()
+    now = datetime.now(fetch.CN)
+    with (CACHE/"lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if args.mode == "seed":
+            execute(daily.ZERO, args.mode, now)
+            return
+        day = due(now)
+        # Only retry real packets, never trade backwards through an outage.
+        for p in sorted((CACHE/"days").glob("????-??-??/row.json")):
+            if p.parent.name < day and not (p.parent/"published").exists():
+                execute(p.parent.name, args.mode, now)
+        if day >= daily.START and ((CACHE/"days"/day/"row.json").exists() or day == str(now.date())):
+            execute(day, args.mode, now)
+
+
+if __name__ == "__main__":
+    main()

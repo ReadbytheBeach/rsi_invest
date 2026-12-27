@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="714" viewBox="0 0 960 714" role="img" aria-labelledby="name desc">
+<title id="name">2026-12-27 · 模拟账户权益及本周样本股涨跌幅</title>
+<desc id="desc">权益单位为元。每个行业取一只样本股，右侧红色表示上涨，左侧绿色表示下跌。</desc>
+<rect width="100%" height="100%" rx="14" fill="#FFFFFF"/>
+<g font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<text x="30" y="38" fill="#142E40" font-size="23" text-anchor="start" font-weight="700">模拟账户 · 权益走势</text>
+<text x="928" y="37" fill="#486177" font-size="18" text-anchor="end" font-weight="400">2026-12-27</text>
+<text x="30" y="78" fill="#116889" font-size="21" text-anchor="start" font-weight="700">最新权益  100,000.00 元</text>
+<text x="928" y="78" fill="#486177" font-size="16" text-anchor="end" font-weight="400">仅有一个观测点，暂无区间变化</text>
+<path d="M148 173 L925 173" stroke="#DBE5EC" fill="none"/>
+<text x="135" y="178" fill="#486177" font-size="15" text-anchor="end" font-weight="400">100,000.00</text>
+<circle cx="536.0" cy="173.0" r="5" stroke="white" stroke-width="1.5" fill="#116889"/>
+<text x="536" y="265" fill="#486177" font-size="15" text-anchor="middle" font-weight="400">2026-12-27</text>
+<path d="M30 288 L930 288" stroke="#DBE5EC" fill="none"/>
+<text x="30" y="324" fill="#142E40" font-size="22" text-anchor="start" font-weight="700">本周样本股涨跌幅</text>
+<text x="928" y="324" fill="#486177" font-size="16" text-anchor="end" font-weight="400">每个行业取一只股票，涨跌幅仅反映该样本</text>
+<text x="30" y="358" fill="#486177" font-size="15" text-anchor="start" font-weight="400">行业样本</text>
+<text x="508" y="358" fill="#486177" font-size="15" text-anchor="middle" font-weight="400">0%</text>
+<text x="928" y="358" fill="#486177" font-size="15" text-anchor="end" font-weight="400">涨跌幅</text>
+<text x="223" y="358" fill="#007B5C" font-size="15" text-anchor="start" font-weight="400">-11.41%</text>
+<text x="793" y="358" fill="#C42D44" font-size="15" text-anchor="end" font-weight="400">+11.41%</text>
+<g><title>大模型 · 科大讯飞</title>
+<rect x="19" y="373" width="922" height="32" rx="5" fill="#F4F8FB"/>
+<text x="30" y="395" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">大模型 · 科大讯飞</text>
+<rect x="508.00" y="381" width="109.27" height="16" rx="3" fill="#C42D44"/>
+<text x="928" y="395" fill="#C42D44" font-size="17" text-anchor="end" font-weight="700">+4.37%</text>
+</g>
+<g><title>AI 制药 · 美迪西</title>
+<text x="30" y="429" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">AI 制药 · 美迪西</text>
+<rect x="508.00" y="415" width="76.12" height="16" rx="3" fill="#C42D44"/>
+<text x="928" y="429" fill="#C42D44" font-size="17" text-anchor="end" font-weight="700">+3.05%</text>
+</g>
+<g><title>机器人 · 机器人</title>
+<rect x="19" y="441" width="922" height="32" rx="5" fill="#F4F8FB"/>
+<text x="30" y="463" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">机器人 · 机器人</text>
+<rect x="508.00" y="449" width="42.16" height="16" rx="3" fill="#C42D44"/>
+<text x="928" y="463" fill="#C42D44" font-size="17" text-anchor="end" font-weight="700">+1.69%</text>
+</g>
+<g><title>能源 · 中国神华</title>
+<text x="30" y="497" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">能源 · 中国神华</text>
+<rect x="508.00" y="483" width="31.36" height="16" rx="3" fill="#C42D44"/>
+<text x="928" y="497" fill="#C42D44" font-size="17" text-anchor="end" font-weight="700">+1.26%</text>
+</g>
+<g><title>半导体材料 · 沪硅产业</title>
+<rect x="19" y="509" width="922" height="32" rx="5" fill="#F4F8FB"/>
+<text x="30" y="531" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">半导体材料 · 沪硅…</text>
+<rect x="457.59" y="517" width="50.41" height="16" rx="3" fill="#007B5C"/>
+<text x="928" y="531" fill="#007B5C" font-size="17" text-anchor="end" font-weight="700">-2.02%</text>
+</g>
+<g><title>原材料 · 江西铜业</title>
+<text x="30" y="565" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">原材料 · 江西铜业</text>
+<rect x="428.32" y="551" width="79.68" height="16" rx="3" fill="#007B5C"/>
+<text x="928" y="565" fill="#007B5C" font-size="17" text-anchor="end" font-weight="700">-3.19%</text>
+</g>
+<g><title>消费电子 · 立讯精密</title>
+<rect x="19" y="577" width="922" height="32" rx="5" fill="#F4F8FB"/>
+<text x="30" y="599" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">消费电子 · 立讯精密</text>
+<rect x="412.03" y="585" width="95.97" height="16" rx="3" fill="#007B5C"/>
+<text x="928" y="599" fill="#007B5C" font-size="17" text-anchor="end" font-weight="700">-3.84%</text>
+</g>
+<g><title>芯片制造 · 中芯国际</title>
+<text x="30" y="633" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">芯片制造 · 中芯国际</text>
+<rect x="411.29" y="619" width="96.71" height="16" rx="3" fill="#007B5C"/>
+<text x="928" y="633" fill="#007B5C" font-size="17" text-anchor="end" font-weight="700">-3.87%</text>
+</g>
+<g><title>半导体设备 · 北方华创</title>
+<rect x="19" y="645" width="922" height="32" rx="5" fill="#F4F8FB"/>
+<text x="30" y="667" fill="#142E40" font-size="17" text-anchor="start" font-weight="400">半导体设备 · 北方…</text>
+<rect x="223.00" y="653" width="285.00" height="16" rx="3" fill="#007B5C"/>
+<text x="928" y="667" fill="#007B5C" font-size="17" text-anchor="end" font-weight="700">-11.41%</text>
+</g>
+<path d="M508 371 L508 678" stroke="#8DA5B6" fill="none"/>
+</g></svg>

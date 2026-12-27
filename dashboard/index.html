@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>训练与模拟账户 · RSI Invest</title>
+<style>
+:root{--ink:#173233;--muted:#5e7074;--line:#dce4e2;--accent:#006e62;--mint:#e8f4f0;--paper:#f3f6f5;--amber:#945406}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.5 system-ui,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1240px;padding:0 28px;margin:auto}header,.row,.bar,.brand,.key{display:flex;align-items:center;gap:10px;flex-wrap:wrap}header,.row{justify-content:space-between}
+header{padding:21px 0 17px}.brand{font-size:18px;font-weight:720;letter-spacing:.05em}.brand i{height:25px;width:28px;display:flex;align-items:end;gap:3px}.brand i b{width:6px;background:var(--accent);border-radius:1px}.brand i b:first-child{height:65%}.brand i b:nth-child(2){height:100%}.brand i b:last-child{height:44%;background:#c78233}
+small,.quiet,footer{font-size:12px;color:var(--muted);font-weight:400;letter-spacing:0}.pill{padding:3px 9px;font-size:12px;border-radius:6px;color:var(--accent);background:var(--mint);font-weight:550}
+button,select{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:6px;padding:5px 9px;cursor:pointer}button:hover,button:focus-visible,select:focus-visible{outline:2px solid #29a99d;outline-offset:1px}
+#sync{color:var(--muted);font-size:12px}#sync:before{content:"";display:inline-block;width:7px;height:7px;vertical-align:1px;background:#409989;margin-right:7px;border-radius:50%}#sync.warn{color:var(--amber)}#sync.warn:before{background:#cb7512}
+h1,h2,h3,p{margin:0}h1{font-size:24px;font-weight:620;letter-spacing:.02em}h2{font-size:17px}h3{font-size:15px}p{line-height:1.75}
+.hero{background:#103e40;border-radius:14px;color:white;padding:23px 26px 18px;position:relative}.hero small,.hero .quiet{color:#b8d8d2}.hero strong{font:560 32px/1.1 system-ui;letter-spacing:.02em}.hero .row:first-child{align-items:end}#phase{color:#89f0c8;font-size:13px;margin-bottom:5px}#meter{display:flex;gap:4px;margin:18px 0 12px}#meter span{flex:1;height:7px;border-radius:3px;background:#3f6465}#meter .done{background:#77dbb9}#meter .active{background:#f7be71}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}section{min-width:0;padding:20px;background:white;border:1px solid var(--line);border-radius:14px}section>.row{margin-bottom:12px}
+table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th{font-size:12px;font-weight:500;color:var(--muted);padding:5px 0 7px}td{border-top:1px solid #edf0ef;padding:8px 0}th:first-child,td:first-child{text-align:left}.best{color:var(--accent);font-weight:bold}
+#matrix th{text-align:center;white-space:nowrap}#matrix th:first-child{text-align:left}#matrix td{padding:2px 3px;border:0;text-align:center}#matrix td:first-child{text-align:left;padding-left:0;font-weight:520}#matrix small{margin-left:6px;font-size:11px}
+#matrix button{width:100%;padding:2px 0;background:#f2f5f5;color:#718483;font-size:12px;border:1px solid transparent;min-height:27px;border-radius:5px}#matrix .ready{background:var(--mint);color:#206d60}#matrix .busy{background:#fff2d9;color:var(--amber)}#matrix [aria-pressed=true]{background:var(--accent);color:white}
+#fitname{font-size:20px;font-weight:620}#detail{margin-top:4px}#follow{font-size:12px;color:var(--accent)}.metrics{display:grid;grid-auto-columns:1fr;grid-auto-flow:column;gap:8px;margin-top:12px}.metrics b{display:block;font-size:18px;font-weight:600;margin-top:2px}.metrics small{display:block}
+#curve{min-height:185px;display:grid;align-items:center;margin-top:6px}svg{display:block;width:100%;overflow:visible}.empty{padding:22px 4px;text-align:center;color:var(--muted);font-size:13px}.sub{margin-top:10px}.steps{display:flex;gap:7px;flex-wrap:wrap;font-size:12px}.steps span{background:var(--paper);border-radius:5px;padding:3px 7px}.steps span:last-child{color:var(--accent);background:var(--mint)}
+.panel{margin-top:16px}.target{background:var(--mint);padding:14px;border-radius:10px;margin-top:14px}.target strong{color:var(--accent);font-size:17px}.target small{display:block;margin-bottom:3px}.account{display:grid;grid-template-columns:1fr 1fr;gap:20px}.account>div{min-width:0}.account>div+div{border-left:1px solid var(--line);padding-left:20px}
+#ranking{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 12px;margin-top:12px}.rank{display:flex;justify-content:space-between;gap:6px;font-size:12px;border-bottom:1px solid #edf0ef;padding:3px 0}
+#year{font-size:12px}#warning{color:var(--amber);font-size:13px;margin:8px 0}#warning:empty{display:none}footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:18px 0 28px}
+@media(max-width:980px){main{padding:0 14px}.grid{gap:12px}section{padding:15px}#matrix small{display:none}.metrics b{font-size:16px}#ranking{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:780px){.grid,.account{grid-template-columns:1fr}.account>div+div{border:none;border-top:1px solid var(--line);padding:16px 0 0}#curve{min-height:140px}.hero{padding:16px}h1{font-size:19px}.hero strong{font-size:25px}header{padding:15px 0 13px}.brand{font-size:16px}#matrix button{min-height:31px}.panel,.grid{margin-top:12px}.grid section{min-width:0}#meter{gap:2px}#matrix th{font-size:11px}}
+@media(max-width:420px){main{padding:0 9px}section{padding:12px}#matrix td{padding:2px 1px}#matrix{font-size:12px}.metrics b{font-size:14px}#matrix button{font-size:11px}h2{font-size:16px}.metrics{gap:5px}th{font-size:11px}table{font-size:12px}#fitname{font-size:17px}.brand small{display:none}}
+#nodes section{padding:14px 18px}#nodes .row{margin-bottom:5px}#nodes h2{font-size:15px}.nodeHead{display:flex;align-items:center;gap:8px}.offline{background:#f3f3f0;color:#766e60}.alarm{background:#fff0e2;color:#a34109}
+.sensors,.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:10px}
+.sensors small,.gauges small{display:block;font-size:12px}.sensors strong{font-size:18px;font-weight:620}
+.gauges strong{font-size:14px}.track{display:flex;overflow:hidden;margin:5px 0;height:5px;background:#e6eeeb;border-radius:4px}.track i{background:#147765;border-radius:4px}.gauges .storage i{background:#477eae}
+.nodeFoot{border-top:1px solid #e8eeed;padding-top:8px;margin-top:8px;display:flex;gap:4px 12px;justify-content:space-between;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+#nodes .nodeHead small{display:inline}#nodes .quiet{font-size:11px}
+@media(max-width:980px){#nodes section{padding:12px}.sensors,.gauges{gap:5px}.sensors strong{font-size:16px}}
+@media(max-width:430px){.sensors strong{font-size:14px}.sensors small,.gauges small{font-size:11px}.gauges strong{font-size:13px}.nodeFoot{font-size:11px}#nodes section{padding:11px}.nodeHead{gap:5px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><i aria-hidden="true"><b></b><b></b><b></b></i>RSI INVEST <small>中国股票模拟研究</small><span class="pill">实验 001</span></div><div id="sync" class="warn" role="status">连接训练记录中</div></header>
+<div id="warning" role="alert"></div>
+<div class="hero">
+  <div class="row"><div><div id="phase">等待状态</div><h1 id="headline">模型训练进度</h1></div><div><strong id="counter">—</strong> <small id="percent"></small></div></div>
+  <div id="meter" role="progressbar" aria-label="已完成拟合"></div>
+  <div class="row quiet"><span id="start">9 只沪深股票 × 4 组逻辑回归</span><span id="finish">另设历史频率基准</span></div>
+</div>
+<div class="grid" id="nodes" aria-label="系统运行与温度"></div>
+<div class="grid">
+  <section><div class="row"><h2>逐股训练进度</h2><small>点选格子查看损失</small></div><table id="matrix"><thead><tr><th>股票</th><th>自身</th><th>国内图</th><th>图＋费半</th><th>全连接</th></tr></thead><tbody></tbody></table>
+    <p class="quiet sub">步数为记录的损失次数。全连接仅含这 9 只境内股票。</p></section>
+  <section><div class="row"><h2>训练损失 · 交叉熵</h2><button type="button" id="follow">跟随最新拟合</button></div>
+    <div id="fitname">等待训练记录</div><div id="detail" class="quiet"></div><div id="curve"></div>
+    <div id="steps" class="steps"></div><div class="metrics" id="loss"></div>
+  </section>
+</div>
+<div class="grid">
+  <section><div class="row"><h2>样本外预测</h2><select id="year" aria-label="评价期间"><option value="overall">全部年度</option><option value="2024">2024 年</option><option value="2025">2025 年</option></select></div>
+    <div id="score"></div><p class="quiet sub">Brier 为概率均方误差，越低越好。命中率以 50% 为上涨分类阈值。各模型按相同的股票和日期配对。</p>
+  </section>
+  <section><div class="row"><h2>历史回放</h2><span class="pill">独立模拟 · 2024–2025</span></div><div id="replay"></div>
+    <p class="quiet sub">以 10 万元为模拟本金，按日回放。计入模拟交易费用和滑点。历史回放与前瞻账户分开计算。</p>
+  </section>
+</div>
+<section class="panel"><div class="row"><h2>前瞻模拟账户 · 三个市场合计</h2><small id="asof"></small></div>
+  <div id="live"></div>
+  <p class="quiet sub">固定国内图模型。收盘后选上涨概率最高且超过 50% 的一只股票，下个交易日开盘模拟执行。单笔预算为可用现金的 20%，上限 2 万元。相同目标续持，开盘触及涨跌停或量价无效时不成交。</p>
+</section>
+<footer><span>仅供研究 · 只读模拟 · 不连接券商</span><span>时间均为北京时间，金额单位为人民币元</span></footer>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const names={'002371.SZ':'北方华创','688981.SS':'中芯国际','688126.SS':'沪硅产业','002475.SZ':'立讯精密','300024.SZ':'机器人','002230.SZ':'科大讯飞','600362.SS':'江西铜业','601088.SS':'中国神华','688202.SS':'美迪西'};
+const labels={frequency:'历史频率',own:'只看自身',graph:'国内图',graph_sox:'国内图＋费半',all:'境内全连接'};
+const variants=Object.keys(labels).slice(1);
+const esc=x=>String(x??'—').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const fmt=(x,n=2)=>Number.isFinite(x)?x.toLocaleString('zh-CN',{minimumFractionDigits:n,maximumFractionDigits:n}):'—';
+const pct=x=>Number.isFinite(x)?fmt(x*100)+'%':'—';
+const clock=x=>x&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}):'—';
+const metric=(k,v)=>'<div><small>'+esc(k)+'</small><b>'+esc(v)+'</b></div>';
+const empty=s=>'<div class="empty">'+esc(s)+'</div>';
+const key=f=>f.symbol+'/'+f.model;
+let snapshot={},selection=null,previous='',cells={};
+for(const [symbol,title] of Object.entries(names)){
+  const tr=$('matrix').tBodies[0].insertRow();
+  tr.insertCell().innerHTML=title+'<small>'+symbol.slice(0,6)+'</small>';
+  for(const model of variants){
+    const button=document.createElement('button'),id=symbol+'/'+model;
+    button.type='button';button.textContent='—';button.title=title+' · '+labels[model];
+    button.setAttribute('aria-label',button.title);
+    button.onclick=()=>{selection=id;drawFits()};
+    cells[id]=button;tr.insertCell().append(button);
+  }
+}
+function chart(values,label,mini=false){
+  const w=500,h=mini?100:180,l=mini?76:74,r=16,t=16,b=h-23;
+  if(!values.length)return empty('暂无记录');
+  const lo=Math.min(...values),hi=Math.max(...values),span=hi-lo;
+  const x=i=>l+i*(w-r-l)/Math.max(1,values.length-1);
+  const y=v=>span?t+(hi-v)*(b-t)/span:(b+t)/2;
+  const points=values.map((v,i)=>x(i)+','+y(v)).join(' ');
+  const lines=(span?[hi,(hi+lo)/2,lo]:[hi]).map(v=>'<line x1="'+l+'" x2="'+(w-r)+'" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#dce4e2" stroke-dasharray="3 4"/><text x="'+(l-7)+'" y="'+(y(v)+4)+'" text-anchor="end">'+fmt(v,mini?0:5)+'</text>').join('');
+  const dots=values.map((v,i)=>'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="'+(mini&&i<values.length-1?1:4)+'" fill="#007566"><title>'+esc(label(i))+' · '+fmt(v,mini?2:8)+'</title></circle>').join('');
+  return '<svg viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+(mini?'前瞻模拟权益':'各步训练损失')+'" font-size="13" fill="#5e7074">'+lines+'<polyline fill="none" stroke="#08796e" stroke-width="2.5" stroke-linejoin="round" points="'+points+'"/>'+dots+'<text x="'+l+'" y="'+(h-3)+'">'+esc(label(0))+'</text>'+(values.length>1?'<text x="'+(w-r)+'" text-anchor="end" y="'+(h-3)+'">'+esc(label(values.length-1))+'</text>':'')+'</svg>';
+}
+function drawFits(){
+  const s=snapshot,records=s.fits||[],lookup=new Map(records.map(f=>[key(f),f]));
+  const current=key(s),chosen=selection||(cells[current]?current:records.length?key(records[records.length-1]):null);
+  for(const [id,button] of Object.entries(cells)){
+    const f=lookup.get(id),active=s.phase==='training'&&current===id;
+    button.textContent=f?.loss?.length?f.loss.length+' 步':active?'拟合中':'—';
+    button.className=active?'busy':f?.loss?.length?'ready':'';
+    button.setAttribute('aria-pressed',String(chosen===id));
+  }
+  $('follow').textContent=selection?'跟随最新拟合':'正在跟随最新';
+  const f=lookup.get(chosen),[symbol,model]=(chosen||'').split('/');
+  $('fitname').textContent=chosen?names[symbol]+' · '+labels[model]:'等待训练记录';
+  const values=(f?.loss||[]).filter(Number.isFinite);
+  $('detail').textContent=f?symbol+'　'+fmt(f.samples,0)+' 个训练样本　'+values.length+' 次损失记录':'';
+  $('curve').innerHTML=chart(values,i=>'第 '+(i+1)+' 步');
+  $('steps').innerHTML=values.map((v,i)=>'<span>'+(i+1)+' · '+fmt(v,6)+'</span>').join('');
+  const first=values[0],last=values[values.length-1];
+  $('loss').innerHTML=values.length?metric('初始损失',fmt(first,6))+metric('最新损失',fmt(last,6))+metric('相对下降',first?pct(1-last/first):'—'):'';
+}
+function drawScore(){
+  const scores=snapshot.scores?.[$('year').value];
+  if(!scores){$('score').innerHTML=empty('等待样本外评估结果');return}
+  const entries=Object.entries(labels).filter(([k])=>Number.isFinite(scores[k]?.brier));
+  const best=Math.min(...entries.map(([k])=>scores[k].brier));
+  $('score').innerHTML='<table><thead><tr><th>模型</th><th>Brier ↓</th><th>方向命中率</th></tr></thead><tbody>'+entries.map(([k,v])=>'<tr class="'+(scores[k].brier===best?'best':'')+'"><td>'+v+'</td><td>'+fmt(scores[k].brier,6)+'</td><td>'+pct(scores[k].accuracy)+'</td></tr>').join('')+'</tbody></table><p class="quiet sub">'+fmt(scores.n,0)+' 个配对样本 · '+fmt(scores.signal_days,0)+' 个信号日</p>';
+}
+function accounts(){
+  const r=snapshot.replay;
+  $('replay').innerHTML=r&&Number.isFinite(r.equity)?'<small>'+esc(r.first)+' 至 '+esc(r.last)+'　'+fmt(r.sessions,0)+' 个交易日</small><div class="metrics">'+metric('期末权益',fmt(r.equity))+metric('累计收益',pct(r.total_return))+metric('最大回撤',pct(r.max_drawdown))+'</div><div class="metrics">'+metric('成交笔数',fmt(r.trade_count,0))+metric('累计费用',fmt(r.total_fees))+metric('平均仓位',pct(r.mean_exposure))+'</div><div class="target"><small>20% 仓位对照收益</small><strong>'+pct(r.benchmark_20pct)+'</strong></div>':empty('等待历史回放结果');
+  const live=snapshot.live,a=live?.state;
+  $('asof').textContent=live?.day?'最近记录日　'+live.day:'';
+  if(!a){$('live').innerHTML=empty('暂无前瞻账户记录');return}
+  const q=a.pending,pos=a.position,series=(live.series||[]).filter(p=>Number.isFinite(p[1]));
+  const ranking=Object.entries(live.signals||{}).filter(([s,p])=>names[s]&&Number.isFinite(p)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('现金余额',fmt(a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深信号 · 下一交易日模拟目标</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
+}
+function render(s){
+  if(s.started!==snapshot.started)selection=null;
+  snapshot=s;
+  const total=Number.isInteger(s.total)&&s.total>0&&s.total<500?s.total:36;
+  const done=Math.max(0,Math.min(total,s.completed||0));
+  $('phase').textContent=({training:'正在训练',completed:'训练完成',failed:'训练中断'})[s.phase]||'等待训练';
+  $('headline').textContent=s.phase==='training'&&names[s.symbol]?names[s.symbol]+' · '+labels[s.model]:'沪深股票方向预测';
+  $('counter').textContent=done+' / '+total;
+  $('percent').textContent='已拟合 '+Math.floor(done/total*100)+'%';
+  $('meter').setAttribute('aria-valuemax',total);$('meter').setAttribute('aria-valuenow',done);
+  $('meter').innerHTML=Array.from({length:total},(_,i)=>'<span class="'+(i<done?'done':i===done&&s.phase==='training'?'active':'')+'"></span>').join('');
+  $('start').textContent='开始　'+clock(s.started);
+  $('finish').textContent=s.finished?'结束　'+clock(s.finished):s.phase==='training'?'9 只股票 × 4 组模型':'暂无结束时间';
+  drawFits();drawScore();accounts();
+}
+$('follow').onclick=()=>{selection=null;drawFits()};
+$('year').onchange=drawScore;
+async function poll(){
+  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),6500);
+  try{
+    const r=await fetch('status.json',{cache:'no-store',signal:ctrl.signal});
+    if(!r.ok)throw Error();
+    const raw=await r.text(),s=JSON.parse(raw);
+    if(!s.phase)throw Error();
+    if(previous!==raw){render(s);previous=raw}
+    $('sync').className='';$('sync').textContent='状态更新　'+clock(s.updated);
+    $('warning').textContent=s.phase==='failed'?'训练已中断，以下保留已收到的记录。':'';
+  }catch{
+    $('sync').className='warn';$('sync').textContent='状态连接中断';
+    $('warning').textContent=location.protocol==='file:'?'请通过本地仪表盘服务打开此页。':previous?'暂时无法读取状态，显示上次成功记录。稍后自动重试。':'等待本地状态文件，稍后自动重试。';
+  }finally{clearTimeout(timeout);setTimeout(poll,snapshot.phase==='training'?250:1000)}
+}
+poll();
+const unit=(x,s,n=1)=>Number.isFinite(x)?fmt(x,n)+s:'—';
+function duration(x){
+  if(!Number.isFinite(x))return '—';
+  return (x>=86400?Math.floor(x/86400)+' 天 ':'')+Math.floor(x%86400/3600)+' 时 '+Math.floor(x%3600/60)+' 分';
+}
+function gauge(label,value,storage=false){
+  const width=Number.isFinite(value)?Math.max(0,Math.min(100,value)):0;
+  return '<div class="'+(storage?'storage':'')+'"><small>'+label+'</small><strong>'+unit(value,'%')+'</strong><span class="track"><i style="width:'+width+'%"></i></span></div>';
+}
+function nodeCard(key,node,fail){
+  const label=key==='B'?'模型训练':'显示与调度';
+  const stale=node?.updated&&Date.now()-Date.parse(node.updated)>60000;
+  const state=fail?'连接中断':!node?'等待读数':!node.online?'离线':stale?'数据延迟':node.throttle===true?'检测到降频':'在线';
+  const type=state==='在线'?'':state==='检测到降频'?'alarm':'offline';
+  let body='<div class="row"><div class="nodeHead"><h2>节点 '+key+'</h2><small>'+label+'</small><span class="pill '+type+'">'+state+'</span></div><span class="quiet">'+clock(node?.updated)+'</span></div>';
+  if(!node?.online||fail)return '<section>'+body+'<p class="quiet">暂时没有可用的设备读数，3 秒后自动重试。</p></section>';
+  const temp=(label,x)=>'<div><small>'+label+'</small><strong>'+unit(x,' °C')+'</strong></div>';
+  body+='<div class="sensors">'+temp('GPU 温度',node.gpu_c)+temp('GPU 热区',node.gpu_peak_c)+temp('芯片温度',node.soc_c)+temp('硬盘温度',node.ssd_c)+'</div>';
+  body+='<div class="gauges">'+gauge('CPU 利用率',node.cpu_pct)+gauge('GPU 利用率',node.gpu_pct)+gauge('内存占用',node.ram_pct,true)+gauge('硬盘占用',node.disk_pct,true)+'</div>';
+  body+='<div class="nodeFoot"><span>可用内存 '+unit(node.available_gib,' GiB')+'</span><span>可用硬盘 '+unit(node.disk_free_gib,' GiB')+'</span><span>温度余量 '+unit(node.margin_c,' °C')+'</span><span>降频 '+(node.throttle===true?'是':node.throttle===false?'否':'—')+'</span></div>';
+  body+='<div class="nodeFoot"><span>已运行 '+duration(node.uptime_s)+'</span><span>负载 '+fmt(node.load)+'</span><span>运行进程 '+fmt(node.jobs,0)+'</span></div>';
+  return '<section>'+body+'</section>';
+}
+function drawNodes(nodes,fail=false){
+  $('nodes').innerHTML=['B','A'].map(k=>nodeCard(k,nodes.find(n=>n.name===k),fail)).join('');
+}
+async function monitor(){
+  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),2800);
+  try{
+    const response=await fetch('metrics.json',{cache:'no-store',signal:ctrl.signal});
+    if(!response.ok)throw Error();
+    drawNodes((await response.json()).nodes);
+  }catch{drawNodes([],true)}
+  finally{clearTimeout(timer)}
+}
+drawNodes([]);monitor();setInterval(monitor,3000);
+</script>
+</body>
+</html>
