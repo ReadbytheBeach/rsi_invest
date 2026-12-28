@@ -1,16 +1,21 @@
-"""Serve exactly one page and two JSON resources on loopback."""
+"""Serve exactly one page and fixed JSON resources on loopback."""
 from concurrent.futures import ThreadPoolExecutor
 import http.server
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
+from urllib.parse import parse_qs
 import time
 
 import metrics
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "experiments/001"))
+import rag
+
 STATE = Path(os.environ["PAPER_CACHE"])
 HEALTH = b'{"nodes":[]}'
 
@@ -55,6 +60,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if live.exists():
                 data["live"] = json.loads(live.read_bytes())
             data = json.dumps(data).encode()
+        elif path == "/rag.json":
+            if self.headers.get("Sec-Fetch-Site", "none") not in {"same-origin", "none"}:
+                return self.send_error(403)
+            try:
+                params = parse_qs(self.path.partition("?")[2], max_num_fields=1, strict_parsing=True)
+                result = rag.answer(STATE / rag.INDEX, params["q"][0])
+                data = json.dumps(result, ensure_ascii=False).encode()
+            except (KeyError, ValueError):
+                return self.send_error(400)
+            except Exception:
+                return self.send_error(503)
         elif path == "/metrics.json":
             data = HEALTH
         else:

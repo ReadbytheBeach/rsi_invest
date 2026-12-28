@@ -83,13 +83,39 @@ def due(now):
     return str(min(now.date(), date.fromisoformat(daily.END)))
 
 
-def execute(day, mode, now):
+def add_review(row, history, folder, *, latest=True):
+    # 交易已封存。摘要单独保存，发布重试不重复推理，失败时仍照常出账。
+    path = folder/"review.json"
+    try:
+        import rag
+        import rag_build
+        if not path.exists():
+            with tempfile.TemporaryDirectory(dir=CACHE) as td:
+                index = (CACHE if latest else Path(td))/rag.INDEX
+                result = rag_build.review(index, history + [row], row["day"])
+            daily.write(path, json.dumps(result, ensure_ascii=False, allow_nan=False))
+        review = json.loads(path.read_bytes())
+        rag.markdown(review)
+        row["rag"] = review
+    except Exception as error:
+        print("RAG unavailable:", type(error).__name__, file=sys.stderr)
+
+
+def execute(day, mode, now, prepare_only=False):
     days = CACHE / "days"
     folder = days / day
     if not daily.ZERO <= day <= daily.END or (folder/"published").exists():
         return
+    # 重试只推送已完成的同一份报告，避免覆盖新日的本机状态或再次调用模型。
+    if (folder/"prepared").exists():
+        if not prepare_only and (day < str(now.date()) or now.hour >= 19):
+            deliver(json.loads((folder/"row.json").read_bytes()), folder)
+        return
     history = []
+    latest = True
     for p in sorted(days.glob("????-??-??/row.json")):
+        if p.parent.name > day:
+            latest = False
         if p.parent.name < day:
             history.append(json.loads(p.read_bytes()))
     if not history and day != daily.ZERO:
@@ -104,14 +130,22 @@ def execute(day, mode, now):
             raise ValueError("No retroactive signals")
         folder.mkdir(exist_ok=True, parents=True)
         daily.write(folder/"row.json", json.dumps(row, ensure_ascii=False, allow_nan=False))
+    if day >= daily.START:
+        add_review(row, history, folder, latest=latest)
     live = daily.render(row, history, folder)
-    daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))
+    if latest:
+        daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))
     if mode == "seed":
         for name in files(day, row["weekly"]):
             daily.write(ROOT/name, (folder/name).read_text())
         return
-    if now.hour < 19 and day == str(now.date()):
-        return
+    daily.write(folder/"prepared", day+"\n")
+    if not prepare_only and (day < str(now.date()) or now.hour >= 19):
+        deliver(row, folder)
+
+
+def deliver(row, folder):
+    day = row["day"]
     sha = publish(row, folder)
     daily.write(folder/"published", sha+"\n")
     print("Verified", day, sha)
@@ -128,11 +162,14 @@ def main():
             execute(daily.ZERO, args.mode, now)
             return
         day = due(now)
-        # Only retry real packets, never trade backwards through an outage.
+        # 先封存当日记录。旧报告上传失败也不会错过今天的取数窗口。
+        current = day >= daily.START and ((CACHE/"days"/day/"row.json").exists() or day == str(now.date()))
+        if current:
+            execute(day, args.mode, now, prepare_only=True)
         for p in sorted((CACHE/"days").glob("????-??-??/row.json")):
             if p.parent.name < day and not (p.parent/"published").exists():
                 execute(p.parent.name, args.mode, now)
-        if day >= daily.START and ((CACHE/"days"/day/"row.json").exists() or day == str(now.date())):
+        if current:
             execute(day, args.mode, now)
 
 

@@ -399,14 +399,19 @@ def render(row, history, output):
         rows[4:4] = [f"[下载三页交易简报 PPT]({day}.pptx)", "", goal_line(goal), "", section, "", decisions.summary(row), "",
                      f"沪深及北交所已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
                      "未核实的成交不入账。", "", "## 权益走势与行业变化", ""]
+    note = ""
+    if row.get("rag"):
+        import rag
+        note = "\n" + rag.markdown(row["rag"])
+        rows.insert(-2, note)
     md = "\n".join(rows)
     write(output/"reports"/f"{day}.md", md)
     write(output/"reports"/"latest.md", md)
     write(output/"reports"/f"{day}.svg", image)
-    write(output/"strategies"/f"{day}.md", strategy(row, prev))
+    write(output/"strategies"/f"{day}.md", strategy(row, prev) + note)
     write(output/"paper"/f"{day}.json", json.dumps(row, indent=2, ensure_ascii=False, allow_nan=False)+"\n")
     if weekly:
         key = date.fromisoformat(day).strftime("%G-W%V")
         weekly_md = md.replace("](../", "](../../").replace(f"]({day}", f"](../{day}")
         write(output/"reports"/"weekly"/f"{key}.md", weekly_md)
-    return dict(day=day, state=total, series=series, signals=row["signals"], goal=goal, portfolio=snapshot)
+    return dict(day=day, state=total, series=series, signals=row["signals"], goal=goal, portfolio=snapshot, rag=row.get("rag"))

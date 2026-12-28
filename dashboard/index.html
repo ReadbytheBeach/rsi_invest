@@ -51,6 +51,20 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
 @media(max-width:900px){.totals{grid-template-columns:repeat(3,minmax(0,1fr))}.totals b{font-size:15px}.venues{gap:8px}}
 @media(max-width:720px){.venues{grid-template-columns:1fr}.sharebar span{font-size:11px}.venue,.deal{padding:10px}.sharebar .venueName{display:none}}
 @media(max-width:430px){.totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sharebar span{font-size:10px}#goal .metrics{display:flex;flex-wrap:wrap;justify-content:space-between}}
+#rag{overflow-wrap:anywhere}
+#ragForm{display:flex;gap:8px}
+#ragQuestion{min-width:0;flex:1;font:inherit;color:inherit;border:1px solid #adbfbb;border-radius:7px;padding:8px 11px}
+#ragQuestion:focus-visible{outline:2px solid #29a99d;outline-offset:1px}
+#ragSubmit{background:var(--accent);color:white;border:0;padding:8px 18px}
+#ragExamples{gap:7px;margin-top:10px}
+#ragExamples button,#ragReset{font-size:12px;color:var(--accent);border-radius:16px}
+#ragReset{margin-left:auto}
+#ragAnswer,#ragHits p{white-space:pre-wrap}
+#ragHits{margin:8px 0 0;padding-left:24px;font-size:13px}
+#ragHits li{padding:8px 0;border-top:1px solid var(--line)}
+#ragHits li::marker{color:var(--accent);font-weight:600}
+#ragHits code{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+@media(max-width:600px){#ragQuestion{font-size:16px}#ragSubmit{padding:8px 12px}}
 </style>
 </head>
 <body>
@@ -83,6 +97,25 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
   <div id="goal" class="target" hidden></div>
   <div id="live"></div>
   <p class="quiet sub">沪深与北交所按前收预设限价和股数，买入最多占本账户可用现金的 20%，换股当日只卖。港股通独立核验名单、额度和汇率，卖款交收前冻结。缺少竞价证据不记成交。</p>
+</section>
+<section id="rag" class="panel" aria-labelledby="ragTitle">
+  <div class="row"><h2 id="ragTitle">历史检索 · RAG</h2><small id="ragNote">问题仅在本机处理，最多 100 字。检索不会更改订单。</small></div>
+  <form id="ragForm" role="search">
+    <input id="ragQuestion" type="text" maxlength="100" required autocomplete="off" spellcheck="false" aria-label="检索历史记录" aria-describedby="ragNote" placeholder="输入股票、信号或交易问题">
+    <button id="ragSubmit" type="submit">检索</button>
+  </form>
+  <div id="ragExamples" class="bar">
+    <button type="button">立讯精密 54.59% 相近信号</button>
+    <button type="button">立讯精密 历史回放</button>
+    <button type="button">港股通 为什么没买</button>
+    <button type="button">北交所 风险</button>
+    <button type="button" id="ragReset" hidden>返回本期</button>
+  </div>
+  <div class="target" role="status" aria-live="polite">
+    <small id="ragStatus">本机历史记录</small>
+    <p id="ragAnswer">输入问题或点选示例，查看相关记录与来源。</p>
+  </div>
+  <details id="ragSources" hidden><summary id="ragSummary"></summary><ol id="ragHits"></ol></details>
 </section>
 <footer><span>仅供研究 · 只读模拟 · 不连接券商</span><span>时间均为北京时间，金额单位为人民币元</span></footer>
 </main>
@@ -220,8 +253,60 @@ function accounts(){
   const q=a.pending,pos=a.position;
   $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('可用现金',fmt(a.available??a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深模型信号 · 成交另行核验</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
 }
+const ragKinds={balance:'账户汇总',forecast:'模型预测',replay:'历史回放',decision:'交易决策',risk:'风险',trade:'模拟成交',rule:'交易规则',plan:'交易计划'};
+let ragRequest=null,ragManual=false;
+function drawRag(data,label='本期摘要',fallback='输入问题或点选示例，查看相关记录与来源。'){
+  const hits=Array.isArray(data?.hits)?data.hits.filter(h=>h&&typeof h.text==='string'):[];
+  $('ragStatus').textContent=[label,data?.asof&&'截至 '+data.asof,data?.mode,Number.isInteger(data?.count)&&'已索引 '+fmt(data.count,0)+' 条'].filter(Boolean).join(' · ');
+  $('ragAnswer').textContent=typeof data?.answer==='string'&&data.answer.trim()?data.answer:fallback;
+  $('ragSources').open=false;
+  $('ragSources').hidden=!hits.length;
+  $('ragSummary').textContent='查看 '+hits.length+' 条依据与来源';
+  $('ragHits').innerHTML=hits.map(h=>{
+    const kind=Object.hasOwn(ragKinds,h.kind)?ragKinds[h.kind]:'历史记录';
+    const title=[h.day,kind,h.code].filter(Boolean).join(' · ');
+    const paths=Array.isArray(h.sources)?h.sources.map(path=>'<code>'+esc(path)+'</code>').join(''):'';
+    return '<li><b>'+esc(title)+'</b><p>'+esc(h.text)+'</p>'+paths+'</li>';
+  }).join('');
+}
+$('ragForm').onsubmit=async event=>{
+  event.preventDefault();
+  const q=$('ragQuestion').value.trim();
+  if(!q||q.length>100){$('ragQuestion').focus();return}
+  ragManual=true;
+  $('ragReset').hidden=false;
+  ragRequest?.abort();
+  const ctrl=ragRequest=new AbortController(),timer=setTimeout(()=>ctrl.abort(),30000);
+  const label='提问 · '+q;
+  drawRag(null,label,'正在检索本机记录…');
+  try{
+    const response=await fetch('/rag.json?'+new URLSearchParams({q}),{cache:'no-store',redirect:'error',mode:'same-origin',signal:ctrl.signal});
+    if(!response.ok)throw Error();
+    const data=await response.json();
+    if(!Array.isArray(data?.hits)||typeof data.answer!=='string')throw Error();
+    if(ragRequest===ctrl)drawRag(data,label,'未找到匹配记录，请尝试股票名称或交易日期。');
+  }catch{
+    if(ragRequest===ctrl)drawRag(null,label,'暂时无法读取本机历史记录，请稍后重试。');
+  }finally{
+    clearTimeout(timer);
+    if(ragRequest===ctrl)ragRequest=null;
+  }
+};
+$('ragExamples').onclick=event=>{
+  if(event.target.tagName!=='BUTTON')return;
+  if(event.target===$('ragReset')){
+    ragRequest?.abort();ragRequest=null;ragManual=false;
+    $('ragReset').hidden=true;
+    $('ragQuestion').value='';
+    drawRag(snapshot.live?.rag);
+  }else{
+    $('ragQuestion').value=event.target.textContent;
+    $('ragForm').requestSubmit();
+  }
+};
 function render(s){
   if(s.started!==snapshot.started)selection=null;
+  if(!ragManual&&JSON.stringify(s.live?.rag)!==JSON.stringify(snapshot.live?.rag))drawRag(s.live?.rag);
   snapshot=s;
   const total=Number.isInteger(s.total)&&s.total>0&&s.total<500?s.total:36;
   const done=Math.max(0,Math.min(total,s.completed||0));
