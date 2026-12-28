@@ -7,6 +7,7 @@ import unittest
 
 import rag
 import rag_build as rb
+import rag_paper as rp
 
 
 class Retrieval(unittest.TestCase):
@@ -96,6 +97,27 @@ class Retrieval(unittest.TestCase):
             self.assertFalse(rag.answer(path, q+"盈亏", asof=sold, generate=None)["hits"])
             for query in [q, q+"盈亏", "小米 卖出", "港股通 成交"]:
                 self.assertEqual(rag.answer(path, query, generate=None)["hits"], [confirmed])
+
+    def test_quote_coverage_cannot_explain_a_veto(self):
+        with tempfile.TemporaryDirectory() as td:
+            home = Path(td)
+            folder = home/"auctions"/rb.FIRST
+            folder.mkdir(parents=True)
+            record = dict(day=rb.FIRST, time="09:10:00", stage="pre", items={},
+                          errors=["0700.HK RemoteDisconnected", "1810.HK 不得导出原始错误"])
+            (folder/"pre.json").write_text(json.dumps(record))
+            gaps = rp.quote_gaps(home, rb.FIRST, pre_only=True)
+            self.assertEqual(len(gaps), 2)
+            self.assertNotIn("原始错误", str(gaps))
+            self.assertEqual(gaps[0]["reason"], "报价连接中断")
+            self.assertFalse(rp.quote_gaps(home, "2027-01-02"))
+            path = home/rag.INDEX
+            docs = rp.gap_documents(rb.FIRST, gaps, "journal/2026-12-28.md")
+            rb.rebuild(path, [self.seed], rb.FIRST, intraday=docs)
+            self.assertEqual(len(rag.answer(path, "港股通 报价", generate=None)["hits"]), 2)
+            self.assertIn("连接中断", rag.answer(path, "腾讯 行情", generate=None)["answer"])
+            self.assertEqual(rag.answer(path, "港股通 为什么没买", generate=None),
+                             dict(self.ask("港股通 为什么没买"), count=self.preview["count"]+2))
 
     def test_index_swap_and_future_data(self):
         with tempfile.TemporaryDirectory() as td:

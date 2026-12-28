@@ -128,6 +128,18 @@ def execute(day, mode, now, prepare_only=False):
             assert row["state"]["equity"] == 100000 and row["state"]["trade_count"] == 0
         if day != daily.ZERO and (day != str(now.date()) or now.hour < 17):
             raise ValueError("No retroactive signals")
+        if day >= daily.START:
+            try:
+                import rag_paper
+                row["quote_gaps"] = rag_paper.quote_gaps(CACHE/"observations"/"hk", day)
+                if row["quote_gaps"]:
+                    stages = {}
+                    for item in row["quote_gaps"]:
+                        stages.setdefault(rag_paper.STAGES[item["stage"]], []).append(item["code"])
+                    issues = "。".join(k + " " + "、".join(v) for k, v in stages.items())
+                    row["details"] += "\n\n**港股通行情证据缺口**　" + issues + "。缺少快照不推断为停牌。"
+            except Exception as error:
+                print("Quote coverage unavailable:", type(error).__name__, file=sys.stderr)
         folder.mkdir(exist_ok=True, parents=True)
         daily.write(folder/"row.json", json.dumps(row, ensure_ascii=False, allow_nan=False))
     if day >= daily.START:

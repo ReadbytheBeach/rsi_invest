@@ -37,7 +37,7 @@ def balances(snapshot, source):
                    available=day, prob=None, kind="balance", sources=[source], text=text)
 
 
-def rebuild(path: Path, rows: list[dict], day: str):
+def rebuild(path: Path, rows: list[dict], day: str, *, intraday=()):
     if not rows or rows[0]["day"] != SEED or any(r["day"] > day for r in rows):
         raise ValueError("账本与检索截点不符")
     opening = json.loads((ROOT / f"reports/{FIRST}-preopen.json").read_bytes()) if day >= FIRST else None
@@ -47,7 +47,7 @@ def rebuild(path: Path, rows: list[dict], day: str):
     for i, row in enumerate(rows[1:], 1):
         snapshot, _ = portfolio.build(row, rows[:i])
         docs.extend(balances(snapshot, f"paper/{row['day']}.json"))
-    rag.build(path, docs, portfolio.STOCKS, day)
+    rag.build(path, docs + list(intraday), portfolio.STOCKS, day)
 
 
 def review(path: Path, rows: list[dict], day: str, generate=rag.local_generate):

@@ -1,7 +1,7 @@
 """从已封存的实验证据生成可按日期检索的纸面交易事实，不读网络或修改账户。"""
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, time
 import re
 
 import bj
@@ -119,6 +119,42 @@ def _miss(row, prev, key):
                  [_paper(prev["day"]), _paper(day)])
 
 
+STAGES = {"pre": "盘前", "open": "开市竞价", "preclose": "收市参考价", "close": "收市竞价"}
+
+
+def quote_gaps(cache, day, *, pre_only=False):
+    """只保留指定股票、合法时段及固定分类，禁止写出报价或上游报错原文。"""
+    when = date.fromisoformat(day)
+    if not hk.FIRST <= when <= hk.LAST or not hk.south(when):
+        return []
+    records = hk._evidence(cache, when)
+    gaps = []
+    for stage in STAGES:
+        if pre_only and stage != "pre":
+            continue
+        packet = records.get(stage, {})
+        stamp = packet.get("time", "")
+        if stamp and time.fromisoformat(stamp).isoformat() != stamp:
+            raise ValueError("采集时间格式有误")
+        for code in hk.NAMES:
+            if code in packet.get("items", {}):
+                continue
+            category = "无有效快照"
+            if code + " RemoteDisconnected" in packet.get("errors", []):
+                category = "报价连接中断"
+            gaps.append(dict(stage=stage, code=code, time=stamp, reason=category))
+    return gaps
+
+
+def gap_documents(day, gaps, source):
+    for item in gaps:
+        code, stage = item["code"], item["stage"]
+        when = item["time"] + " " if item["time"] else ""
+        text = (f"{when}{STAGES[stage]}数据缺口。{item['reason']}，缺少可核验的行情证据。"
+                "仅记录数据质量，不推断停牌或买卖原因。")
+        yield _fact(day, "hk", "quality", stage + ":" + code, text, code, sources=[source])
+
+
 def _policy(row, previous, seen):
     day, policy = row["day"], row.get("policy", {})
     for key, name in MARKETS.items():
@@ -222,6 +258,7 @@ def paper_documents(rows: list[dict], opening: dict | None = None) -> list[dict]
     for i, row in enumerate(rows):
         prev = rows[i-1] if i else {}
         docs.extend(_policy(row, prev.get("policy", {}), seen))
+        docs.extend(gap_documents(row["day"], row.get("quote_gaps", []), _paper(row["day"])))
         for key in MARKETS:
             traded = any(t["day"] == row["day"] for t in row[key].get("trades", []))
             if prev and not traded and (fact := _miss(row, prev, key)):

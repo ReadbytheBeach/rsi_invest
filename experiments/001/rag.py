@@ -13,7 +13,7 @@ import urllib.request
 
 INDEX = "evidence.sqlite3"
 LABELS = dict(forecast="历史方向", replay="历史回放", plan="预案", decision="决策",
-              trade="本期成交", risk="风险记录", rule="策略规则", balance="账户汇总")
+              trade="本期成交", risk="风险记录", rule="策略规则", balance="账户汇总", quality="数据质量")
 LOCAL = threading.BoundedSemaphore(1)
 
 
@@ -112,7 +112,7 @@ def _find(db, q, stocks, cutoff):
         remaining = re.sub(r"港股通|港股|沪深|北交所|北交|本期|最新|股票|什么原因|为什么|没有买入|没买|未买|未成交|不买|成交|"
                            r"累计|组合|账户|资金|占比|权益|总收益|总费用|总盈亏|净值|仓位|浮盈|可用|总计|净盈亏|"
                            r"买入|卖出|风险|风控|规则|预案|计划|当日|今天|模拟|交易|记录|盈亏|费用|"
-                           r"收益|情况|查询|查看|请问|如何|哪些|开仓|交收|有没有|怎么|没有", " ", q)
+                           r"收益|情况|查询|查看|请问|如何|哪些|开仓|交收|有没有|怎么|没有|行情|报价|数据质量|缺口|断连|缺失", " ", q)
         terms = tokens(remaining)
         if terms:
             where.append("rowid IN (SELECT rowid FROM words WHERE words MATCH ?)")
@@ -145,7 +145,9 @@ def _find(db, q, stocks, cutoff):
                         FROM facts WHERE id LIKE '%:hk:settled:%' AND available<=?
                         AND json_extract(doc,'$.sold_on') IS NOT NULL)""")
         args.append(cutoff)
-        if any(k in q for k in ("风险", "风控", "公告", "灾害", "不可抗力", "规则")):
+        if any(k in q for k in ("报价", "行情", "缺口", "数据质量", "断连")):
+            where.append("kind='quality'")
+        elif any(k in q for k in ("风险", "风控", "公告", "灾害", "不可抗力", "规则")):
             where.append("kind IN ('risk','rule')")
             order = "(kind='risk') DESC, " + order
         elif any(k in q for k in ("没买", "未买", "没有买", "不买", "未成交", "没成交", "计划", "预案", "开仓")):
@@ -220,6 +222,9 @@ def _summary(hits, p, stocks):
         return (f"{subject}查到 {len(cases)} 笔历史回放，扣费后净盈亏为 "
                 + "、".join(f"{d['pnl']:+.2f} 元 [{i}]" for i,d in enumerate(cases, 1)) + "。",
                 ["持有时间和交易费用都会影响配对结果。", "这些回放按历史成交假设计算，未计入本期账户。"])
+    if first["kind"] == "quality":
+        return " ".join(f"{h['text']} [{i}]" for i, h in enumerate(hits, 1)), [
+            "可另查同一天的盘前预案核对选股理由。", "实际模拟成交须以当天的成交记录为准。"]
     if first["kind"] == "balance":
         options = ["累计净盈亏已经扣除账本所列费用。", "权益变化包含持仓估值变化，浮盈亏已计入。"]
     elif first["kind"] == "rule":

@@ -253,7 +253,7 @@ function accounts(){
   const q=a.pending,pos=a.position;
   $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('可用现金',fmt(a.available??a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深模型信号 · 成交另行核验</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
 }
-const ragKinds={balance:'账户汇总',forecast:'模型预测',replay:'历史回放',decision:'交易决策',risk:'风险',trade:'模拟成交',rule:'交易规则',plan:'交易计划'};
+const ragKinds={quality:'数据质量',balance:'账户汇总',forecast:'模型预测',replay:'历史回放',decision:'交易决策',risk:'风险',trade:'模拟成交',rule:'交易规则',plan:'交易计划'};
 let ragRequest=null,ragManual=false;
 function drawRag(data,label='本期摘要',fallback='输入问题或点选示例，查看相关记录与来源。'){
   const hits=Array.isArray(data?.hits)?data.hits.filter(h=>h&&typeof h.text==='string'):[];
