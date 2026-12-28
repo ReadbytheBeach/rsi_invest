@@ -34,6 +34,23 @@ table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th{fon
 #nodes .nodeHead small{display:inline}#nodes .quiet{font-size:11px}
 @media(max-width:980px){#nodes section{padding:12px}.sensors,.gauges{gap:5px}.sensors strong{font-size:16px}}
 @media(max-width:430px){.sensors strong{font-size:14px}.sensors small,.gauges small{font-size:11px}.gauges strong{font-size:13px}.nodeFoot{font-size:11px}#nodes section{padding:11px}.nodeHead{gap:5px}}
+#live,#goal{overflow-wrap:anywhere}
+.totals,.venues,.deals{display:grid;gap:12px;margin-top:12px}
+.totals{grid-template-columns:repeat(6,minmax(0,1fr));padding:12px 0;border-bottom:1px solid var(--line)}
+.totals b{display:block;font-size:17px}.gain{color:#b63b2b}.loss{color:#007262}
+.sharebar{display:flex;gap:2px;border-radius:4px;overflow:hidden;margin-top:7px;background:var(--paper)}
+.sharebar span{background:var(--color);color:white;font-size:12px;text-align:center;line-height:25px;white-space:nowrap;overflow:hidden}
+.venues{grid-template-columns:repeat(3,minmax(0,1fr))}.venue,.deal{padding:12px;border-radius:9px;border:1px solid var(--line)}
+.venue{border-top:3px solid var(--color);font-size:13px;min-width:0}
+.venue h3{color:var(--color)}.venue p,.deal p{margin-top:5px;line-height:1.6}
+.venue .plan{background:var(--paper);padding:6px 8px;border-radius:5px}
+details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer;width:fit-content}
+.deals{margin-top:7px;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))}.deal{font-size:13px;background:#f9fbfa}
+.quietline{font-size:12px;color:var(--muted);display:flex;gap:3px 12px;flex-wrap:wrap;margin-top:7px}
+.fignote{font-size:12px;background:var(--paper);border-radius:6px;padding:9px;margin-top:6px}
+@media(max-width:900px){.totals{grid-template-columns:repeat(3,minmax(0,1fr))}.totals b{font-size:15px}.venues{gap:8px}}
+@media(max-width:720px){.venues{grid-template-columns:1fr}.sharebar span{font-size:11px}.venue,.deal{padding:10px}.sharebar .venueName{display:none}}
+@media(max-width:430px){.totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sharebar span{font-size:10px}#goal .metrics{display:flex;flex-wrap:wrap;justify-content:space-between}}
 </style>
 </head>
 <body>
@@ -131,21 +148,76 @@ function drawScore(){
   const best=Math.min(...entries.map(([k])=>scores[k].brier));
   $('score').innerHTML='<table><thead><tr><th>模型</th><th>Brier ↓</th><th>方向命中率</th></tr></thead><tbody>'+entries.map(([k,v])=>'<tr class="'+(scores[k].brier===best?'best':'')+'"><td>'+v+'</td><td>'+fmt(scores[k].brier,6)+'</td><td>'+pct(scores[k].accuracy)+'</td></tr>').join('')+'</tbody></table><p class="quiet sub">'+fmt(scores.n,0)+' 个配对样本 · '+fmt(scores.signal_days,0)+' 个信号日</p>';
 }
+const signed=v=>Number.isFinite(v)?(v>0?'+':'')+fmt(v):'—';
+const profit=v=>'<b class="'+(v>0?'gain':v<0?'loss':'')+'">'+signed(v)+'</b>';
+const share=(amount,total)=>Number.isFinite(amount)&&Number.isFinite(total)&&total>0?amount/total:null;
+function marketPanel(m,color,ratio){
+  const badge=m.stale?'<span class="pill alarm">估值待核</span>':'';
+  return '<div class="venue" style="--color:'+color+'"><div class="row"><h3>'+esc(m.name)+' · '+pct(ratio)+'</h3><b>¥ '+fmt(m.equity)+'</b>'+badge+'</div>'+
+    '<p>当日 '+profit(m.day_pnl)+'　累计 '+profit(m.net_pnl)+'</p>'+
+    '<div class="quietline"><span>可用 '+fmt(m.available)+'</span><span>持仓 '+fmt(m.held)+'</span><span>仓位 '+pct(share(m.held,m.equity))+'</span></div>'+
+    '<p><b>持仓</b>　'+esc(m.position||'持仓信息待确认')+'</p>'+
+    '<p><b>理由</b>　'+esc(m.reason||'暂无交易说明')+'</p>'+
+    '<p class="plan"><b>计划</b>　'+esc(m.plan||'待生成下一步计划')+'</p>'+
+    '<details><summary>本金与盈亏明细</summary><p>本金 '+fmt(m.capital)+'　累计 '+fmt(m.trade_count,0)+' 笔　累计费 '+fmt(m.fees)+'</p>'+
+    '<p>已入账 '+profit(m.realized)+'　持仓浮盈亏 '+profit(m.unrealized)+'</p>'+
+    '<p>已计权益的待交收款 '+fmt(m.pending_value)+'　卖出待确认利润 '+signed(m.deferred)+'</p></details></div>';
+}
+function tradePanel(t){
+  const price=fmt(t.price,t.currency==='HKD'?3:2)+' '+esc(t.currency);
+  return '<div class="deal"><div class="row"><b>'+esc(t.market)+' · '+esc(t.name)+' '+esc(t.code)+'</b>'+
+    '<span class="pill">'+esc(t.side)+' '+fmt(t.qty,0)+' 股</span></div>'+
+    '<p>成交价 '+price+'　折合 '+fmt(t.gross)+' 元　费用 '+fmt(t.fees)+' 元</p>'+
+    '<p>含费收支 '+signed(t.cash_flow)+' 元'+(Number.isFinite(t.pnl)?'　卖出净盈亏 '+profit(t.pnl)+' 元':'')+'</p>'+
+    (t.due?'<p>汇兑比率 '+fmt(t.fx,5)+'　预定 '+esc(t.due)+' 交收，卖出正收益在交收后确认。</p>':'')+
+    (Number.isFinite(t.weight)?'<p>含费买入占上期权益 '+pct(t.weight)+'</p>':'')+
+    '<p class="quiet">交易理由　'+esc(t.reason||'暂无说明')+'</p></div>';
+}
+function portfolio(p){
+  const markets=(Array.isArray(p.markets)?p.markets:[]).filter(Boolean);
+  const trades=(Array.isArray(p.trades)?p.trades:[]).filter(Boolean);
+  const palette=['#006e62','#416fa3','#965c1e'];
+  const items=markets.map((m,i)=>({m,color:palette[i%3],ratio:share(m.equity,p.equity)}));
+  const bars=items.filter(({ratio})=>ratio>0).map(({m,color,ratio})=>{
+    const text=esc(m.name)+' '+pct(ratio);
+    return '<span title="'+text+'" style="--color:'+color+';width:'+Math.min(100,ratio*100)+'%">'+
+      (ratio>=.10?'<strong class="venueName">'+esc(m.name)+'　</strong>'+pct(ratio):'')+'</span>';
+  }).join('');
+  return '<div class="totals">'+metric('总权益',fmt(p.equity))+
+    '<div><small>当日净盈亏</small>'+profit(p.day_pnl)+'</div><div><small>累计净盈亏</small>'+profit(p.net_pnl)+'</div>'+
+    metric('可用现金',fmt(p.available))+metric('持仓市值',fmt(p.held))+metric('待交收已计权益',fmt(p.pending_value))+'</div>'+
+    '<div class="row sub"><h3>三市场资金占比</h3><small>按当前权益计算　总仓位 '+pct(share(p.held,p.equity))+'</small>'+
+    (p.stale?'<span class="pill alarm">部分市场待核验或交收</span>':'')+'</div>'+
+    (bars?'<div class="sharebar" role="img" aria-label="'+items.map(({m,ratio})=>esc(m.name)+' '+pct(ratio)).join('，')+'">'+bars+'</div>':'')+
+    (markets.length?'<div class="venues">'+items.map(({m,color,ratio})=>marketPanel(m,color,ratio)).join('')+'</div>':empty('等待分市场记录'))+
+    '<div class="row sub"><h3>当日成交 · '+trades.length+' 笔</h3><small>累计单边 '+fmt(p.trade_count,0)+' 笔　累计费用 '+fmt(p.fees)+' 元</small></div>'+
+    (trades.length?'<div class="deals">'+trades.map(tradePanel).join('')+'</div>':'<p class="fignote">'+
+        (p.phase==='盘前快照'?'盘前尚无成交。各市场计划中的限价和数量为模拟预案，成交需另行核验。':p.stale?'暂无已确认成交，部分记录待更新。':'当日无成交，原因及后续计划见各市场说明。')+'</p>');
+}
 function accounts(){
   const r=snapshot.replay;
   $('replay').innerHTML=r&&Number.isFinite(r.equity)?'<small>'+esc(r.first)+' 至 '+esc(r.last)+'　'+fmt(r.sessions,0)+' 个交易日</small><div class="metrics">'+metric('期末权益',fmt(r.equity))+metric('累计收益',pct(r.total_return))+metric('最大回撤',pct(r.max_drawdown))+'</div><div class="metrics">'+metric('成交笔数',fmt(r.trade_count,0))+metric('累计费用',fmt(r.total_fees))+metric('平均仓位',pct(r.mean_exposure))+'</div><div class="target"><small>20% 仓位对照收益</small><strong>'+pct(r.benchmark_20pct)+'</strong></div>':empty('等待历史回放结果');
-  const live=snapshot.live,a=live?.state;
-  $('asof').textContent=live?.day?'最近记录日　'+live.day:'';
-  if(!a){$('live').innerHTML=empty('暂无前瞻账户记录');return}
-  const goal=live.goal;
+  const live=snapshot.live,a=live?.state,p=live?.portfolio;
+  $('asof').textContent=p?[p.day,p.phase].filter(Boolean).join(' · '):live?.day?'最近记录日　'+live.day:'';
+  const goal=live?.goal;
   $('goal').hidden=!goal;
   if(goal){
     const result=goal.annualized==null?'结项时核算年化':'本期折算年化 '+fmt(100*goal.annualized,6)+'%';
     $('goal').textContent='扣费后复利年化目标 > 100% · '+goal.status+' · '+goal.elapsed+'/'+goal.days+' 天 · '+result;
     $('goal').insertAdjacentHTML('beforeend','<div class="metrics">'+metric('组合净盈亏（元）',fmt(goal.net_profit))+metric('期末净权益门槛（元）',fmt(goal.minimum_equity))+metric('尚差（元）',fmt(goal.shortfall))+'</div>');
   }
-  const q=a.pending,pos=a.position,series=(live.series||[]).filter(p=>Number.isFinite(p[1]));
-  const ranking=Object.entries(live.signals||{}).filter(([s,p])=>names[s]&&Number.isFinite(p)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  const series=Array.isArray(live?.series)?live.series.filter(row=>Array.isArray(row)&&Number.isFinite(row[1])):[];
+  const ranking=Object.entries(live?.signals||{}).filter(([s,p])=>Object.hasOwn(names,s)&&Number.isFinite(p)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
+  if(p){
+    const panels=portfolio(p);
+    const history=series.length?chart(series.map(row=>row[1]),i=>series[i][0],true):empty('暂无权益走势');
+    const signals=ranking.map(([s,v])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(v)+'</b></div>').join('');
+    const performance=a?'<div class="quietline"><span>累计收益 '+pct(a.total_return)+'</span><span>最大回撤 '+pct(a.max_drawdown)+'</span></div>':'';
+    $('live').innerHTML=panels+performance+'<details><summary>权益走势与沪深模型概率</summary><div class="account sub"><div>'+history+'</div><div><div id="ranking">'+signals+'</div>'+(signals?'':empty('暂无有效信号'))+'</div></div></details>';
+    return;
+  }
+  if(!a){$('live').innerHTML=empty('暂无前瞻账户记录');return}
+  const q=a.pending,pos=a.position;
   $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('可用现金',fmt(a.available??a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深模型信号 · 成交另行核验</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
 }
 function render(s){

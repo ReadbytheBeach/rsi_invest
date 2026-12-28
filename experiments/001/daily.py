@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from statistics import mean
 
+import allocation
 import auction
 import bj
 import book
@@ -12,6 +13,7 @@ import charts
 import fetch
 import hk
 import ledger
+import portfolio
 import run
 import signals_extra
 
@@ -175,6 +177,7 @@ def collect(day, cache, history, offline=False):
     missing = dict.fromkeys(NAMES)
     daily, week, status = missing, missing, ""
     scores = prev.get("evaluation", dict(n=0))
+    sensitivity = prev.get("sensitivity")
     folder = cache / "paper"
     if not offline and main["day"] != end:
         folder = cache / "snapshots" / end
@@ -212,6 +215,13 @@ def collect(day, cache, history, offline=False):
         daily, week = book.change(bars, end, end), book.change(bars, monday, end)
         if main["day"] != end:
             signals, control = p, q
+            # Diagnostic only. A missing explanation cannot change the trading decision.
+            sensitivity = None
+            if len(ds) >= 4 and p:
+                try:
+                    sensitivity = portfolio.sensitivity(end, p, closes, models["frozen_graph"])
+                except (KeyError, ValueError, IndexError, TypeError):
+                    print("Signal sensitivity unavailable", end)
         main, own = new_main, new_own
     except Exception as exc:
         print("MAIN", type(exc).__name__, str(exc)[:140])
@@ -227,7 +237,7 @@ def collect(day, cache, history, offline=False):
     weekly = end != day or not hk.south(when)
     return dict(day=day, main=main, own=own, bj=north["state"], hk=port["state"], state=state,
                 signals=signals, own_signals=control, evaluation=scores, observations=extras,
-                auction_checked=sorted(evidence),
+                auction_checked=sorted(evidence), sensitivity=sensitivity,
                 changes=daily, week=week, status=status, weekly=weekly, monday=monday,
                 details=north["markdown"]+"\n\n"+port["markdown"])
 
@@ -239,6 +249,12 @@ def plan(s):
         t = s["pending"]
         return f"{NAMES[t['code']][1]}（{t['probability']:.2%}）"
     return "不新开仓"
+
+
+def execution(state):
+    order, pos = state.get("order") or {}, state.get("position") or {}
+    return (pos.get("code"), pos.get("qty"), order.get("side"), order.get("code"),
+            order.get("qty"), order.get("limit"))
 
 
 def strategy(row, prev):
@@ -264,7 +280,7 @@ def strategy(row, prev):
         lesson = "执行约束影响了今天的结果。逐条复核开盘可成交性、最小申报量及公司行动。"
     elif cost > 0 and delta <= 0:
         lesson = "本日发生费用，产业图相对个股的权益差没有改善。保留为换仓反例，跟踪换仓后两日结果。"
-    elif plan(s) == plan(o):
+    elif execution(s) == execution(o):
         lesson = "两套规则给出了相同计划。优先检查两者产生不同选择的日期。"
     else:
         lesson = "记录两种决策的差异，等到预测窗口结束后比较实际交易结果，避免用未实现的上涨概率替代收益。"
@@ -356,17 +372,19 @@ def render(row, history, output):
                  f"[今日策略复盘](../strategies/{day}.md) · [当日账本和信号](../paper/{day}.json) · [实验方法](../experiments/001/README.md) · [交流图记](../journal/)", "",
                  "只记录研究用虚拟交易，不连接券商。模拟开盘成交、费用和流动性与真实交易可能不同。", ""])
     goal = return_target(row)
+    snapshot = None
     if day >= START:
         row["goal"] = goal
-        order = None if row["status"] else s.get("order")
-        decision = "没有新委托。"
-        if order:
-            direction = "买" if order["side"] == "buy" else "卖"
-            decision = f"沪深下一次模拟限价委托为{direction} {order['code']} {order['qty']} 股，限价 {order['limit']:.2f} 元。"
-        rows.extend(["### 模拟委托核对", "", decision,
+        snapshot, trades = portfolio.build(row, history)
+        row["portfolio"] = snapshot
+        figure = f"{day}-allocation.svg"
+        trade_path = f"paper/trades/{day}.csv"
+        write(output/"reports"/figure, allocation.render(snapshot))
+        write(output/trade_path, portfolio.trade_csv(trades))
+        section = portfolio.markdown(snapshot, figure, "../" + trade_path)
+        rows[4:4] = [goal_line(goal), "", section, "",
                      f"沪深及北交所已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
-                     "信号不等于委托，未核实成交的买卖不入账。", ""])
-        rows[4:4] = [goal_line(goal), ""]
+                     "未核实的成交不入账。", "", "## 权益走势与行业变化", ""]
     md = "\n".join(rows)
     write(output/"reports"/f"{day}.md", md)
     write(output/"reports"/"latest.md", md)
@@ -375,5 +393,6 @@ def render(row, history, output):
     write(output/"paper"/f"{day}.json", json.dumps(row, indent=2, ensure_ascii=False, allow_nan=False)+"\n")
     if weekly:
         key = date.fromisoformat(day).strftime("%G-W%V")
-        write(output/"reports"/"weekly"/f"{key}.md", md.replace("](../", "](../../").replace(f"]({day}.svg)",f"](../{day}.svg)"))
-    return dict(day=day, state=total, series=series, signals=row["signals"], goal=goal)
+        weekly_md = md.replace("](../", "](../../").replace(f"]({day}", f"](../{day}")
+        write(output/"reports"/"weekly"/f"{key}.md", weekly_md)
+    return dict(day=day, state=total, series=series, signals=row["signals"], goal=goal, portfolio=snapshot)

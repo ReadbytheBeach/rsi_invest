@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="638" viewBox="0 0 1000 638" role="img" aria-labelledby="heading detail">
+<title id="heading">2026-12-28 · 盘前快照 · 虚拟账户资金与盈亏</title>
+<desc id="detail">左图为各市场分配的初始本金，右图为当前权益构成。下表列出各市场权益、持仓、交收和盈亏。金额单位为人民币元。</desc>
+<g font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, sans-serif">
+<rect x="0.00" y="0" width="1000.00" height="638" rx="16" fill="white"/>
+<rect x="0.00" y="0" width="1000.00" height="152" rx="16" fill="#132F45"/>
+<rect x="0.00" y="120" width="1000.00" height="32" rx="0" fill="#132F45"/>
+<text x="28" y="38" text-anchor="start" font-size="24" font-weight="700" fill="white">虚拟账户 · 资金与盈亏</text>
+<text x="970" y="37" text-anchor="end" font-size="18" font-weight="400" fill="#DCEBFA">2026-12-28   /   盘前快照</text>
+<rect x="29.00" y="57" width="942.00" height="1" rx="0" fill="#355469"/>
+<text x="29" y="87" text-anchor="start" font-size="16" font-weight="400" fill="#BDD5E8">总权益（元）</text>
+<text x="29" y="126" text-anchor="start" font-size="32" font-weight="700" fill="white">100,000.00</text>
+<text x="295" y="87" text-anchor="start" font-size="16" font-weight="400" fill="#BDD5E8">当日净盈亏</text>
+<text x="295" y="126" text-anchor="start" font-size="24" font-weight="700" fill="#FFFFFF">0.00</text>
+<text x="501" y="87" text-anchor="start" font-size="16" font-weight="400" fill="#BDD5E8">累计净盈亏</text>
+<text x="501" y="126" text-anchor="start" font-size="24" font-weight="700" fill="#FFFFFF">0.00</text>
+<text x="708" y="87" text-anchor="start" font-size="16" font-weight="400" fill="#BDD5E8">累计成本</text>
+<text x="708" y="126" text-anchor="start" font-size="24" font-weight="700" fill="white">0.00</text>
+<text x="882" y="87" text-anchor="start" font-size="16" font-weight="400" fill="#BDD5E8">累计成交</text>
+<text x="882" y="126" text-anchor="start" font-size="24" font-weight="700" fill="white">0 笔</text>
+<text x="29" y="193" text-anchor="start" font-size="21" font-weight="700" fill="#132F45">初始本金分配</text>
+<rect x="489.00" y="180" width="1.00" height="187" rx="0" fill="#DCE6ED"/>
+<circle cx="124" cy="290" r="76" fill="none" stroke="#DCE6ED" stroke-width="21"/>
+<path d="M124.000 214.000 A76 76 0 0 1 200.000 290.000 A76 76 0 0 1 124.000 366.000" fill="none" stroke="#295D9B" stroke-width="21"/>
+<rect x="237.00" y="231" width="12.00" height="12" rx="3" fill="#295D9B"/>
+<text x="259" y="243" text-anchor="start" font-size="17" font-weight="700" fill="#132F45">沪深</text>
+<text x="459" y="243" text-anchor="end" font-size="17" font-weight="700" fill="#295D9B">50.00%</text>
+<text x="259" y="264" text-anchor="start" font-size="16" font-weight="400" fill="#50667A">50,000.00</text>
+<path d="M124.000 366.000 A76 76 0 0 1 89.497 357.716 A76 76 0 0 1 62.515 334.672" fill="none" stroke="#7560B2" stroke-width="21"/>
+<rect x="237.00" y="286" width="12.00" height="12" rx="3" fill="#7560B2"/>
+<text x="259" y="298" text-anchor="start" font-size="17" font-weight="700" fill="#132F45">北交所</text>
+<text x="459" y="298" text-anchor="end" font-size="17" font-weight="700" fill="#7560B2">15.00%</text>
+<text x="259" y="319" text-anchor="start" font-size="16" font-weight="400" fill="#50667A">15,000.00</text>
+<path d="M62.515 334.672 A76 76 0 0 1 56.284 255.497 A76 76 0 0 1 124.000 214.000" fill="none" stroke="#148879" stroke-width="21"/>
+<rect x="237.00" y="341" width="12.00" height="12" rx="3" fill="#148879"/>
+<text x="259" y="353" text-anchor="start" font-size="17" font-weight="700" fill="#132F45">港股通</text>
+<text x="459" y="353" text-anchor="end" font-size="17" font-weight="700" fill="#148879">35.00%</text>
+<text x="259" y="374" text-anchor="start" font-size="16" font-weight="400" fill="#50667A">35,000.00</text>
+<text x="124" y="283" text-anchor="middle" font-size="15" font-weight="400" fill="#50667A">本金合计</text>
+<text x="124" y="310" text-anchor="middle" font-size="19" font-weight="700" fill="#132F45">100,000.00</text>
+<text x="517" y="193" text-anchor="start" font-size="21" font-weight="700" fill="#132F45">当前权益构成</text>
+<text x="971" y="193" text-anchor="end" font-size="19" font-weight="700" fill="#132F45">实际仓位  0.00%</text>
+<rect x="518.00" y="213" width="452.00" height="17" rx="0" fill="#DCE6ED"/>
+<rect x="518.00" y="213" width="452.00" height="17" rx="0" fill="#4585B1"/>
+<rect x="519.00" y="255" width="12.00" height="12" rx="3" fill="#4585B1"/>
+<text x="544" y="268" text-anchor="start" font-size="17" font-weight="400" fill="#132F45">可用现金</text>
+<text x="834" y="268" text-anchor="end" font-size="18" font-weight="700" fill="#132F45">100,000.00</text>
+<text x="970" y="268" text-anchor="end" font-size="17" font-weight="400" fill="#50667A">100.00%</text>
+<rect x="518.00" y="282" width="452.00" height="1" rx="0" fill="#DCE6ED"/>
+<rect x="519.00" y="301" width="12.00" height="12" rx="3" fill="#14465A"/>
+<text x="544" y="314" text-anchor="start" font-size="17" font-weight="400" fill="#132F45">持仓市值</text>
+<text x="834" y="314" text-anchor="end" font-size="18" font-weight="700" fill="#132F45">0.00</text>
+<text x="970" y="314" text-anchor="end" font-size="17" font-weight="400" fill="#50667A">0.00%</text>
+<rect x="518.00" y="328" width="452.00" height="1" rx="0" fill="#DCE6ED"/>
+<rect x="519.00" y="347" width="12.00" height="12" rx="3" fill="#CD8B23"/>
+<text x="544" y="360" text-anchor="start" font-size="17" font-weight="400" fill="#132F45">待交收</text>
+<text x="834" y="360" text-anchor="end" font-size="18" font-weight="700" fill="#132F45">0.00</text>
+<text x="970" y="360" text-anchor="end" font-size="17" font-weight="400" fill="#50667A">0.00%</text>
+<rect x="28.00" y="396" width="944.00" height="1" rx="0" fill="#DCE6ED"/>
+<text x="29" y="430" text-anchor="start" font-size="21" font-weight="700" fill="#132F45">分市场明细</text>
+<text x="970" y="430" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">金额单位为人民币元，成交按单边笔数统计</text>
+<text x="28" y="463" text-anchor="start" font-size="15" font-weight="400" fill="#50667A">市场</text>
+<text x="210" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">当前权益</text>
+<text x="324" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">可用现金</text>
+<text x="431" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">持仓市值</text>
+<text x="532" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">待交收</text>
+<text x="626" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">仓位</text>
+<text x="734" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">当日盈亏</text>
+<text x="841" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">累计盈亏</text>
+<text x="925" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">成本</text>
+<text x="977" y="463" text-anchor="end" font-size="15" font-weight="400" fill="#50667A">成交</text>
+<rect x="16.00" y="471" width="968.00" height="38" rx="5" fill="#F0F6FA"/>
+<rect x="28.00" y="483" width="5.00" height="15" rx="2" fill="#295D9B"/>
+<text x="41" y="496" text-anchor="start" font-size="16" font-weight="700" fill="#132F45">沪深</text>
+<text x="210" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">50,000.00</text>
+<text x="324" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">50,000.00</text>
+<text x="431" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="532" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="626" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00%</text>
+<text x="734" y="496" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="841" y="496" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="925" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="977" y="496" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0</text>
+<rect x="28.00" y="522" width="5.00" height="15" rx="2" fill="#7560B2"/>
+<text x="41" y="535" text-anchor="start" font-size="16" font-weight="700" fill="#132F45">北交所</text>
+<text x="210" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">15,000.00</text>
+<text x="324" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">15,000.00</text>
+<text x="431" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="532" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="626" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00%</text>
+<text x="734" y="535" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="841" y="535" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="925" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="977" y="535" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0</text>
+<rect x="16.00" y="549" width="968.00" height="38" rx="5" fill="#F0F6FA"/>
+<rect x="28.00" y="561" width="5.00" height="15" rx="2" fill="#148879"/>
+<text x="41" y="574" text-anchor="start" font-size="16" font-weight="700" fill="#132F45">港股通</text>
+<text x="210" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">35,000.00</text>
+<text x="324" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">35,000.00</text>
+<text x="431" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="532" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="626" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00%</text>
+<text x="734" y="574" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="841" y="574" text-anchor="end" font-size="16" font-weight="700" fill="#132F45">0.00</text>
+<text x="925" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0.00</text>
+<text x="977" y="574" text-anchor="end" font-size="16" font-weight="400" fill="#132F45">0</text>
+<text x="28" y="617" text-anchor="start" font-size="15" font-weight="400" fill="#50667A">各市场仓位按持仓市值除以该市场权益计算。待交收款已计入权益，暂不可用。</text>
+</g></svg>

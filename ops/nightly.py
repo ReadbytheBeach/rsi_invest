@@ -26,6 +26,8 @@ def git(*args, data=None, directory=None, env=None):
 def files(day, weekly):
     names = [f"reports/{day}.md", f"reports/{day}.svg", "reports/latest.md",
              f"strategies/{day}.md", f"paper/{day}.json"]
+    if day >= daily.START:
+        names.extend([f"reports/{day}-allocation.svg", f"paper/trades/{day}.csv"])
     if weekly:
         names.append("reports/weekly/" + date.fromisoformat(day).strftime("%G-W%V") + ".md")
     return names
