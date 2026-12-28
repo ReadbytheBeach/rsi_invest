@@ -47,3 +47,27 @@ class BriefTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 brief.export(info,file)
             self.assertNotIn("/home/",page(file,2))
+
+    def test_complete_trade_reasons_fit_alongside_numbers(self):
+        info=brief.opening()
+        info.update(opening=False)
+        trades=[]
+        for index,side in enumerate(("买入","卖出","买入","卖出")):
+            reason = (f"第{index+1}笔使用封存的目标和仓位信息，按照执行前的计划核对。"
+                      "原委托满足对应市场的交易规则，竞价数量也足够。"
+                      "已核对当时的限价和实际成交价。")
+            trades.append(dict(name=f"合成股票{index}",code=f"TEST{index}",side=side,
+                               auction="开盘竞价",price=10.23+index,qty=200,currency="CNY",
+                               fees=6.88+index,weight=.05,pnl=-100.,brief="简述备用",reason=reason))
+        info["portfolio"]["trades"]=trades
+        with TemporaryDirectory() as td:
+            file=Path(td)/"multi.pptx"
+            brief.export(info,file)
+            slide=page(file,2)
+            self.assertNotIn("简述备用",slide)
+            for item in trades:
+                self.assertIn(item["reason"],slide.replace(" ",""))
+                self.assertIn(f"{item['price']:.2f} 元",slide)
+                self.assertIn(f"费用 {item['fees']:.2f} 元",slide)
+            self.assertEqual(slide.count("200 股"),4)
+            self.assertNotIn("逐笔复核",page(file,3))

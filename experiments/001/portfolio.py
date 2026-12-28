@@ -42,8 +42,8 @@ def trade_reason(key, trade, previous, entry):
     code, buy = trade["code"], trade["side"] == "buy"
     if key == "hk" and not buy:
         if entry["day"] == trade["day"]:
-            return None, None, "按日内策略在收市竞价退出，当日卖出证据通过。"
-        return None, None, "前次未能确认平仓，按优先退出规则卖出留仓。"
+            return None, None, "日内策略要求当天平仓。收市竞价满足卖出条件。"
+        return None, None, "上次未能确认平仓，优先卖出原持仓。本次竞价满足卖出条件。"
     prior = market_state(previous, key)
     if key == "hk":
         if prior.get("next") != trade["day"] or prior.get("target") != code:
@@ -54,7 +54,7 @@ def trade_reason(key, trade, previous, entry):
         if prior["day"] != day:
             raise ValueError("无法匹配成交与封存信号日")
     if not buy and trade["day"] == bj.EXIT:
-        return day, None, "按期末退出计划卖出，停止开仓。"
+        return day, None, "已到试验最后交易日。按前一日封存的计划卖出，不再开仓。"
     p = ranking(previous, key).get(code)
     if buy:
         chosen = prior.get("pending") or {}
@@ -69,15 +69,18 @@ def trade_reason(key, trade, previous, entry):
         if p is None or p <= threshold:
             raise ValueError("缺少符合门槛的买入信号")
         when = "南向额度、名单、预算及开市竞价通过核验。" if key == "hk" else "竞价量足，开盘价低于买入限价。"
-        reason = f"{day} {MODELS[key]}选中{STOCKS[code]}，上涨概率 {p:.2%} 居首且超过 {threshold:.0%}。"
+        reason = f"{day} 的{MODELS[key]}预测中，{STOCKS[code]}以 {p:.2%} 居首，超过 {threshold:.0%} 门槛。"
         return day, p, reason + (explain(previous, code) if key == "main" else "") + when
     new_target = prior.get("pending")
     if new_target:
-        reason = f"信号转向{STOCKS[new_target['code']]}（{new_target['probability']:.2%}），换股先卖。"
+        reason = f"信号转向{STOCKS[new_target['code']]}（{new_target['probability']:.2%}）。按换股规则先卖出原持仓。"
     else:
         reason = ("上期没有有效评分，按规则退出。" if not ranking(previous, key)
                   else "候选股均未超过 50% 持有门槛，按规则退出。")
-    return day, p, f"{day} " + reason
+    evidence = ""
+    if trade.get("limit") is not None and trade["price"] > trade["limit"]:
+        evidence = f"开盘价高于卖出限价 {trade['limit']:.2f} 元。"
+    return day, p, f"{day} 收盘后，" + reason + evidence
 
 
 def transactions(rows):
@@ -119,7 +122,7 @@ def transactions(rows):
                                       + ("南向竞价通过。" if key == "hk" else "开盘价低于限价。"))
                 else:
                     value["threshold"] = None
-                    value["brief"] = reason.removeprefix(f"{signal_day} ")
+                    value["brief"] = reason.removeprefix(f"{signal_day} ").split("。", 1)[0] + "。"
                 log.append(value)
                 if buy:
                     opened[key] = value
@@ -369,7 +372,7 @@ def markdown(p, image, csv_path=None):
                 detail = f"对应 {t['entry_day']} 买入，含费成本 {t['basis']:,.2f} 元。"
             if t["due"]:
                 detail += f"汇兑比率 {t['fx']:.5f}，预定 {t['due']} 交收。卖出正收益待交收后确认。"
-            lines.append(f"- **{t['side']}{t['name']}**　{t['brief']}{detail}")
+            lines.append(f"- **{t['side']}{t['name']}**　{t['reason']}{detail}")
     else:
         lines.append("盘前尚无成交。以下预案须等待竞价核验。" if p["phase"] == "盘前快照" else "今日无已确认的模拟成交。")
     if csv_path:

@@ -59,7 +59,6 @@ def width(value):
 
 
 def fit(s, x, y, w, h, msg, size=15, **style):
-    # Complete one-sentence reasons always stay visible, even on four-fill days.
     size = min(size, w / max(width(msg), 1) * .96)
     label(s, x, y, w, h, msg, size, **style)
 
@@ -150,27 +149,62 @@ def short(text):
     return re.split("，|；",first)[0]
 
 
+def reason_lines(text, size):
+    """Prefer whole sentences, keeping codes, dates and percentages together."""
+    limit = 684 * .95 / size
+    lines = []
+    current = ""
+    for sentence in re.split(r"(?<=。)", text):
+        if current and width(current + sentence) > limit:
+            lines.append(current)
+            current = ""
+        for token in re.findall(r"[A-Za-z0-9.%+-]+[，。、）]?|.[，。、）]?", sentence):
+            if current and width(current + token) > limit:
+                lines.append(current)
+                current = ""
+            current += token
+    if current:
+        lines.append(current)
+    return lines
+
+
+def trade_layout(trades):
+    # One opening auction per mainland account, plus at most two HK sides.
+    for size in (16, 15, 14, 13, 12):
+        rows = [reason_lines(t.get("reason") or t["brief"], size) for t in trades]
+        total = sum(26 + len(lines) * (size+4) for lines in rows)
+        spare = 313 - total
+        if spare >= 5 * (len(rows)-1):
+            return rows, size, min(22, spare / max(1,len(rows)-1))
+    raise ValueError("逐笔说明超出本页可读范围")
+
+
 def actions(pres,p,info):
     trades = p["trades"]
-    title = f"今日成交 {len(trades)} 笔，每笔都保留决策依据" if trades else "今日没有已确认成交"
+    title = f"今日成交 {len(trades)} 笔，逐笔复核买卖理由" if trades else "今日没有已确认成交"
     s = page(pres,p,2,title)
     if trades:
-        for i,t in enumerate(trades):
-            y=139+i*79
+        rows, size, gap = trade_layout(trades)
+        y=131
+        for t, lines in zip(trades, rows, strict=True):
             buy=t["side"]=="买入"
-            box(s,42,y,6,59,GREEN if buy else "BC6B29")
-            label(s,62,y-4,183,28,t["side"]+"  "+t["name"],16,INK,True)
-            label(s,62,y+28,185,24,t["code"]+"   "+t["auction"],12,MUTED)
+            height=26+len(lines)*(size+4)
+            box(s,42,y,5,height,GREEN if buy else "BC6B29")
+            label(s,60,y-2,168,25,t["side"]+"  "+t["name"],16,INK,True)
+            label(s,60,y+24,168,22,t["code"]+"   "+t["auction"],12,MUTED)
             price = f"{t['price']:.3f} 港元" if t["currency"]=="HKD" else f"{t['price']:.2f} 元"
-            label(s,265,y-4,262,28,f"{t['qty']} 股  ×  {price}",15,INK,True)
+            label(s,234,y-2,240,25,f"{t['qty']} 股  ×  {price}",15,INK,True)
             note=(f"占上期权益 {t['weight']:.2%}" if buy else f"配对盈亏 {money(t['pnl'])}")
-            fit(s,494,y-4,424,28,f"费用 {t['fees']:,.2f} 元    /    {note}",14,color=MUTED,align="right")
-            fit(s,265,y+24,653,31,t["brief"],16,color=GREEN)
-        if len(trades) <= 2:
-            box(s,42,307,876,1,RULE)
+            fit(s,478,y-2,440,25,f"费用 {t['fees']:,.2f} 元    /    {note}",14,color=MUTED,align="right")
+            for j,line in enumerate(lines):
+                label(s,234,y+25+j*(size+4),684,size+4,line,size,GREEN)
+            y += height+gap
+        if len(trades) <= 2 and y <= 340:
+            top=max(306,y)
+            box(s,42,top,876,1,RULE)
             for i,m in enumerate(p["markets"]):
-                label(s,42,320+38*i,108,25,m["name"]+"计划",14,MUTED,True)
-                fit(s,161,320+38*i,755,25,short(m["plan"]),15,color=INK)
+                label(s,42,top+7+32*i,108,25,m["name"]+"计划",14,MUTED,True)
+                fit(s,161,top+7+32*i,755,25,short(m["plan"]),15,color=INK)
         note = f"港股通待确认利润 {p['deferred']:,.2f} 元，交收后再计入。" if p["deferred"] else "配对净盈亏已计入买卖两侧的交易费用。"
     else:
         for i,m in enumerate(p["markets"]):
