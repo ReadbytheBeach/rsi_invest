@@ -1,0 +1,15 @@
+[Unit]
+Description=Show the read-only paper trading terminal on the desktop
+After=graphical-session-pre.target
+ConditionEnvironment=DISPLAY
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/state/rsi-invest/service
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=%h/miniconda3/bin/python -B ops/terminal.py --scheduled
+UMask=0077
+TimeoutStartSec=20s
+
+[Install]
+WantedBy=graphical-session.target

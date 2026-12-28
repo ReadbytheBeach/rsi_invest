@@ -59,7 +59,7 @@ def goal_line(goal):
     return (f"**扣费后复利年化目标 > 100%**　{goal['status']} · 第 {goal['elapsed']}/{goal['days']} 天。"
             f"组合净盈亏 {goal['net_profit']:+,.2f} 元，期末净权益门槛 {goal['minimum_equity']:,.2f} 元，"
             f"尚差 {goal['shortfall']:,.2f} 元。{result}"
-            " [计算口径](../journal/2026-12-28.md)")
+            " [计算口径](../journal/README.md#换算与验收)")
 
 
 def probability(value):
@@ -413,7 +413,7 @@ def render(row, history, output):
                  "## 其他市场", "",row["details"], "", "## 策略评价", "",
                  f"沪深产业图对个股对照的累计权益差为 {s['equity']-row['own']['equity']:+.2f} 元。"
                  f"已有 {row['evaluation']['n']} 条到期配对预测。对照账户不计入本金。", "",
-                 f"[今日策略复盘](../strategies/{day}.md) · [当日账本和信号](../paper/{day}.json) · [实验方法](../experiments/001/README.md) · [交流图记](../journal/)", "",
+                 f"[今日策略复盘](../strategies/{day}.md) · [当日账本和信号](../paper/{day}.json) · [实验方法](../experiments/001/README.md) · [交流总表](../journal/README.md)", "",
                  "只记录研究用虚拟交易，不连接券商。模拟开盘成交、费用和流动性与真实交易可能不同。", ""])
     goal = return_target(row)
     snapshot = None

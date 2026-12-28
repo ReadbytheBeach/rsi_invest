@@ -1,0 +1,12 @@
+[Unit]
+Description=Independently reconcile already published paper totals
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/state/rsi-invest/service
+Environment=PAPER_CACHE=%h/.local/state/rsi-invest
+ExecStart=/usr/bin/python3 -B ops/model_review.py
+UMask=0077
+TimeoutStartSec=210s
+NoNewPrivileges=true

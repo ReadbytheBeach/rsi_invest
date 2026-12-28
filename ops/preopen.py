@@ -34,7 +34,7 @@ def publish_local(snapshot, folder):
             "盘前数据来自 [期初记录](../paper/2026-12-27.json)和[封存预案](../experiments/001/first_orders.json)。"
             "此页保留开盘前的判断，盘后请看[最新日报](latest.md)。\n\n"
             + portfolio.markdown(snapshot, name)
-            + f"\n[资金与模型检验数据]({stem}.json) · [生成脚本](../ops/preopen.py) · [交流图记](../journal/2026-12-28.md)\n")
+            + f"\n[资金与模型检验数据]({stem}.json) · [生成脚本](../ops/preopen.py) · [交流图记](../journal/README.md#每天如何复核一笔交易)\n")
     for suffix, data in [(".json", json.dumps(snapshot, ensure_ascii=False, indent=2, allow_nan=False)+"\n"),
                          (".svg", allocation.render(snapshot)), (".md", text)]:
         dest = folder / (stem + suffix)

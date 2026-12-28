@@ -112,7 +112,7 @@ class Retrieval(unittest.TestCase):
             self.assertEqual(gaps[0]["reason"], "报价连接中断")
             self.assertFalse(rp.quote_gaps(home, "2027-01-02"))
             path = home/rag.INDEX
-            docs = rp.gap_documents(rb.FIRST, gaps, "journal/2026-12-28.md")
+            docs = rp.gap_documents(rb.FIRST, gaps, "journal/README.md#0910-港股通采集检查")
             rb.rebuild(path, [self.seed], rb.FIRST, intraday=docs)
             self.assertEqual(len(rag.answer(path, "港股通 报价", generate=None)["hits"]), 2)
             self.assertIn("连接中断", rag.answer(path, "腾讯 行情", generate=None)["answer"])

@@ -1,0 +1,12 @@
+[Unit]
+Description=Bring up the paper trading terminal before each session
+
+[Timer]
+OnCalendar=Mon..Fri 2026-12-29..31 08:59:00 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-01-* 08:59:00 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-02-01..26 08:59:00 Asia/Shanghai
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

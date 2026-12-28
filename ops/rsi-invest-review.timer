@@ -1,0 +1,13 @@
+[Unit]
+Description=Check for a published paper summary after each publication window
+
+[Timer]
+OnCalendar=2026-12-29..31 19:05,25:00 Asia/Shanghai
+OnCalendar=2026-12-29..31 21:10:00 Asia/Shanghai
+OnCalendar=2027-01,02-* 19:05,25:00 Asia/Shanghai
+OnCalendar=2027-01,02-* 21:10:00 Asia/Shanghai
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
