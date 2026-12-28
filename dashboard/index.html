@@ -59,12 +59,13 @@ table{width:100%;border-collapse:collapse;text-align:right;font-size:13px}th{fon
     <div id="score"></div><p class="quiet sub">Brier 为概率均方误差，越低越好。命中率以 50% 为上涨分类阈值。各模型按相同的股票和日期配对。</p>
   </section>
   <section><div class="row"><h2>历史回放</h2><span class="pill">独立模拟 · 2024–2025</span></div><div id="replay"></div>
-    <p class="quiet sub">以 10 万元为模拟本金，按日回放。计入模拟交易费用和滑点。历史回放与前瞻账户分开计算。</p>
+    <p class="quiet sub">沪深九股，10 万元本金，按前收确定数量，换股当日只卖。日线回放计入费用和滑点，无法验证竞价成交量。</p>
   </section>
 </div>
 <section class="panel"><div class="row"><h2>前瞻模拟账户 · 三个市场合计</h2><small id="asof"></small></div>
+  <div id="goal" class="target" hidden></div>
   <div id="live"></div>
-  <p class="quiet sub">固定国内图模型。收盘后选上涨概率最高且超过 50% 的一只股票，下个交易日开盘模拟执行。单笔预算为可用现金的 20%，上限 2 万元。相同目标续持，开盘触及涨跌停或量价无效时不成交。</p>
+  <p class="quiet sub">沪深与北交所按前收预设限价和股数，买入最多占本账户可用现金的 20%，换股当日只卖。港股通独立核验名单、额度和汇率，卖款交收前冻结。缺少竞价证据不记成交。</p>
 </section>
 <footer><span>仅供研究 · 只读模拟 · 不连接券商</span><span>时间均为北京时间，金额单位为人民币元</span></footer>
 </main>
@@ -136,9 +137,16 @@ function accounts(){
   const live=snapshot.live,a=live?.state;
   $('asof').textContent=live?.day?'最近记录日　'+live.day:'';
   if(!a){$('live').innerHTML=empty('暂无前瞻账户记录');return}
+  const goal=live.goal;
+  $('goal').hidden=!goal;
+  if(goal){
+    const result=goal.annualized==null?'结项时核算年化':'本期折算年化 '+fmt(100*goal.annualized,6)+'%';
+    $('goal').textContent='扣费后复利年化目标 > 100% · '+goal.status+' · '+goal.elapsed+'/'+goal.days+' 天 · '+result;
+    $('goal').insertAdjacentHTML('beforeend','<div class="metrics">'+metric('组合净盈亏（元）',fmt(goal.net_profit))+metric('期末净权益门槛（元）',fmt(goal.minimum_equity))+metric('尚差（元）',fmt(goal.shortfall))+'</div>');
+  }
   const q=a.pending,pos=a.position,series=(live.series||[]).filter(p=>Number.isFinite(p[1]));
   const ranking=Object.entries(live.signals||{}).filter(([s,p])=>names[s]&&Number.isFinite(p)).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
-  $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('现金余额',fmt(a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深信号 · 下一交易日模拟目标</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
+  $('live').innerHTML='<div class="account"><div><div class="metrics">'+metric('账户权益',fmt(a.equity))+metric('累计收益',pct(a.total_return))+metric('最大回撤',pct(a.max_drawdown))+'</div><div class="metrics">'+metric('可用现金',fmt(a.available??a.cash))+metric('累计成交',fmt(a.trade_count,0)+' 笔')+metric('累计费用',fmt(a.total_fees))+'</div><div class="sub">'+chart(series.map(p=>p[1]),i=>series[i][0],true)+'</div></div><div><h3>沪深持仓 · '+(pos?esc(names[pos.code]||pos.code)+' '+fmt(pos.qty,0)+' 股':'空仓')+'</h3><div class="target"><small>沪深模型信号 · 成交另行核验</small><strong>'+(q?esc(names[q.code]||q.code)+'　'+pct(q.probability):ranking.length?'无目标':'暂无有效信号')+'</strong></div><div id="ranking">'+ranking.map(([s,p])=>'<div class="rank"><span>'+names[s]+'</span><b>'+pct(p)+'</b></div>').join('')+'</div><p class="quiet sub">'+esc((a.notes||[]).join(' · '))+'</p></div></div>';
 }
 function render(s){
   if(s.started!==snapshot.started)selection=null;

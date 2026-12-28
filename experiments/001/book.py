@@ -64,13 +64,28 @@ def records(folder):
     return dict(sorted(bars.items()))
 
 
-def settle(state, d, bars, scores):
+def settle(state, d, bars, scores, *, historical=False):
     pos = state["position"]
     action = None
+    if not historical and state.get("action_hold"):
+        raise ValueError("需按公告核对股权登记、可卖股数、派息和红利税")
     if pos:
         bar = bars.get(pos["code"], {})
         ratio, div = bar.get("split", 1), bar.get("div", 0)
+        if not historical and ratio == 1 and not div:
+            quote = bar.get("auction") or {}
+            reference = quote.get("prev_close")
+            if not reference or quote.get("day") != d or quote.get("open") != bar.get("open"):
+                return dict(state, unverified=True, pending=None, order=None, trades=[],
+                            notes=["持仓缺少可核对的开盘快照，暂停交易和估值。"])
+            if reference != bar.get("prev_close") or (state.get("order") and
+                                                      reference != state["order"]["reference"]):
+                return dict(state, unverified=True, action_hold=True, pending=None, order=None,
+                            trades=[], notes=["持仓竞价参考价与前收不符，核实权益变动前暂停。"])
         if ratio != 1 or div:
+            if not historical:
+                return dict(state, unverified=True, action_hold=True, pending=None, order=None,
+                            trades=[], notes=["持仓发生权益变动，核实可售股数和净到账金额前暂停。"])
             qty = pos["qty"] * ratio
             if abs(qty - round(qty)) > 1e-6:
                 raise ValueError("送转不足整股，需人工核对")
@@ -79,7 +94,7 @@ def settle(state, d, bars, scores):
                        mark=round((pos["mark"] - div) / ratio, 2))
             state = dict(state, cash=round(state["cash"] + credit, 2), position=pos)
             action = f"{pos['code']} 股份倍数 {ratio}，税前股息计入 {credit:.2f} 元"
-    state = ledger.step(state, d, bars, scores)
+    state = ledger.step(state, d, bars, scores, historical=historical)
     if action:
         state["notes"].append(action)
     return state
@@ -105,7 +120,7 @@ def replay(folder, out=HERE):
     for d, p in signals.items():
         if d > run.END:
             break
-        state = settle(state, d, bars[d], p)
+        state = settle(state, d, bars[d], p, historical=True)
         history.append(state)
         trades.extend(state["trades"])
     if not history or history[-1]["day"] != run.END:
@@ -129,7 +144,7 @@ def replay(folder, out=HERE):
                           {label(k): v for k, v in changes.items()}, False, "历史回放")
     atomic(out / "equity.svg", image.encode())
     stats = {k: state[k] for k in ["equity", "total_return", "max_drawdown", "trade_count", "total_fees"]}
-    stats.update(first=dates[0], last=dates[-1], sessions=len(history),
+    stats.update(execution="historical_daily_proxy_v2", first=dates[0], last=dates[-1], sessions=len(history),
                  held_days=sum(x["position"] is not None for x in history),
                  benchmark_20pct=reference, mean_exposure=mean((s["equity"]-s["cash"])/s["equity"] for s in history))
     atomic(out / "replay.json", (json.dumps(stats, indent=2) + "\n").encode())

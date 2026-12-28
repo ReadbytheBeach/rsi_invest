@@ -118,7 +118,22 @@ def _pct(v):
     return "—" if v is None else f"{v:+.2%}"
 
 
-def update(day: str, cache: Path, previous: dict | None) -> dict:
+def _verified(day, bar):
+    """开盘证据由调用方在集合竞价后采集。除权参考价变化等情况转人工核验。"""
+    evidence = bar.get("auction")
+    if not isinstance(evidence, dict) or evidence.get("day") != day:
+        return False
+    for key in ("open", "volume", "prev_close", "upper", "lower"):
+        value = evidence.get(key)
+        if type(value) not in (int, float) or not isfinite(value) or value <= 0:
+            return False
+    if evidence["open"] != bar["open"] or evidence["prev_close"] != bar["prev_close"]:
+        return False
+    lower, upper = ledger.bands(bar["prev_close"], 30)
+    return evidence["upper"] == upper and evidence["lower"] == lower and lower <= evidence["open"] <= upper
+
+
+def update(day: str, cache: Path, previous: dict | None, *, auction=None) -> dict:
     dt = date.fromisoformat(day)
     state = previous or ledger.initial(CAPITAL)
     if state.get("capital") != CAPITAL:
@@ -129,7 +144,10 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
     if state["day"] and state["day"] > end:
         raise ValueError("拒绝回滚北交所账本")
     if day >= EXIT:
-        state = dict(state, pending=None)
+        order = state.get("order")
+        sell = (day == EXIT and state["day"] == STOP_BUYS and order
+                and order["day"] == STOP_BUYS and order["side"] == "sell")
+        state = dict(state, pending=None, order=order if sell else None)
     if day > FINAL:
         return dict(state=state, markdown="### 北交所独立模拟账户\n\n本期已结项，停止交易及更新。")
     cache.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -140,6 +158,7 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
         try:
             series = _load(code, cache, dt, end)
             bars[code], daily, week, p = _metrics(series, dt)
+            bars[code]["auction"] = (auction or {}).get(code)
             if p is not None:
                 probs[code] = p
             score = f"{p:.2%}" if p is not None else "样本不足"
@@ -148,27 +167,51 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
             lines.append(f"|{name} {code[:6]}|待核验|—|—|")
     prior = _asof(date.fromisoformat(end) - timedelta(days=1))
     notes = []
+    seed = day == "2026-12-27" and not state["day"]
+    holding = state["position"]
+    active = holding or (state.get("order") if state["day"] == prior else None)
+    if holding and dt.isoformat() == end:
+        held_bar = bars.get(holding["code"], {})
+        ref = (held_bar.get("auction") or {}).get("prev_close")
+        if ref and held_bar.get("prev_close") and ref != held_bar["prev_close"]:
+            state = dict(state, action_hold=True)
+    required = [holding["code"]] if day == EXIT and holding else NAMES
+    missing = [s for s in required if s not in bars]
+    if active and active["code"] in bars and not _verified(day, bars[active["code"]]):
+        missing.append(active["code"])
     if day > EXIT:
         notes.append("首期结项。" if day == FINAL else "首期操盘结束。")
-    elif day == EXIT and state["day"] != end:
+    elif state.get("action_hold"):
+        state = dict(state, pending=None, order=None, unverified=True, trades=[])
+        notes.append("持仓竞价参考价与昨收不符，核实公司行动前不交易、不改估值。")
+    elif day != end and not seed:
+        if state["day"] != end:
+            state = dict(state, pending=None, order=None, unverified=True, trades=[])
+            notes.append("上个交易日未核实，休市不补单。")
+    elif state["day"] == end:
+        notes.extend(state["notes"])
+    elif missing:
+        state = dict(state, pending=None, order=None, unverified=True, trades=[])
+        notes.append("、".join(NAMES[s] for s in missing) + "日线、竞价或除权状态待核验，暂停交易和估值。")
+    elif day == EXIT:
         # 预先规定退出日，不受上一日模型信号影响。另一只股票停牌不妨碍卖出。
         state = ledger.step(state, end, bars, {}, limits=LIMITS)
-        state["notes"] = [s.replace("卖出顺延", "卖出未成交") for s in state["notes"]]
+        state["order"] = None
         notes.extend(state["notes"])
-    elif len(bars) != len(NAMES):
-        notes.append("数据不全，暂停撮合并保留上次估值。")
-    elif state["day"] != end:
-        if state["day"] and state["day"] != prior:
-            state = dict(state, pending=None)
-            notes.append("中间交易日缺失，旧计划作废，不补单。")
-        if not state["day"] or state["day"] != prior:
+    else:
+        if state["day"] != prior:
             # 首日与断档恢复日只估值，不用迟到的行情模拟订单。
-            if state["position"]:
-                state = dict(state, pending=dict(code=state["position"]["code"], day=end))
+            if state["day"]:
+                notes.append("中间交易日缺失，旧计划作废，不补单。")
+            state = dict(state, pending=None, order=None)
+            for bar in bars.values():
+                bar["auction"] = None
             notes.append("仅更新估值和下一交易日计划。")
         state = ledger.step(state, end, bars, probs if day < STOP_BUYS else {}, limits=LIMITS)
         state.update(probabilities=probs)
         notes.extend(state["notes"])
+    if state.get("unverified") and day > EXIT:
+        notes.append("估值待核验。")
     if day == STOP_BUYS:
         state = dict(state, pending=None)
     if day != end:
@@ -176,14 +219,14 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
     trades = state["trades"] if state["day"] == day else []
     actions = "、".join(f"{'买入' if t['side'] == 'buy' else '卖出'}{NAMES[t['code']]} "
                        f"{t['qty']} 股，单价 {t['price']:.2f} 元" for t in trades)
-    pos, plan = state["position"], state["pending"]
+    pos, order = state["position"], state.get("order")
     held = f"{NAMES[pos['code']]} {pos['qty']} 股" if pos else "空仓"
-    target = NAMES[plan["code"]] if plan else "空仓"
-    if state["day"] != end:
-        target = "暂停"
-    instruction = f"下次开盘目标为{target}。"
+    instruction = "下一次开盘无委托。"
+    if order:
+        side = "买入" if order["side"] == "buy" else "卖出"
+        instruction = f"次日限价模拟{side}{NAMES[order['code']]} {order['qty']} 股，限价 {order['limit']:.2f} 元。"
     if day == STOP_BUYS:
-        instruction = "停止生成买单，2 月 26 日开盘只卖不买。"
+        instruction += "停止生成买单，2 月 26 日开盘只卖不买。"
     elif day >= EXIT:
         if pos:
             instruction = f"仍有未卖出的持仓，按最近有效估价 {pos['mark']:.2f} 元计值。"

@@ -16,7 +16,7 @@ LIMITS = {
 def initial(capital=100000.0):
     return dict(day=None, capital=capital, cash=capital, equity=capital, peak=capital,
                 drawdown=0.0, max_drawdown=0.0, total_return=0.0,
-                position=None, pending=None, trades=[], notes=[],
+                position=None, pending=None, order=None, trades=[], notes=[],
                 trade_count=0, total_fees=0.0)
 
 
@@ -26,17 +26,6 @@ def _money(x):
 
 def _positive(value):
     return value is not None and isfinite(value) and value > 0
-
-
-def _opening(code, bar, limits=LIMITS):
-    # 成交量仅用于区分有无交易，不能使用全日高低、收盘价或成交量大小筛选。
-    if not all(_positive(bar.get(k)) for k in ("open", "volume", "prev_close")):
-        return None
-    price, prev = _money(bar["open"]), Decimal(str(_money(bar["prev_close"])))
-    limit = Decimal(limits[code]) / 100
-    if _money(prev * (1 - limit)) < price < _money(prev * (1 + limit)):
-        return price
-    return None
 
 
 def _trade(day, code, side, qty, price, signal_day):
@@ -63,62 +52,127 @@ def pick(day, signals, limits=LIMITS):
     return None
 
 
-def step(state, day, bars, signals, limits=LIMITS):
-    """返回当日收盘快照。bars 为未复权价。停牌可省略股票，缺席交易日不可省略。"""
-    if date.fromisoformat(day).isoformat() != day or (state["day"] and day <= state["day"]):
-        raise ValueError("交易日期须严格递增")
-    cash, plan = state["cash"], state["pending"]
-    pos = state["position"].copy() if state["position"] else None
-    trades, notes = [], []
-    target = plan["code"] if plan else None
+def bands(price, pct):
+    ref = Decimal(str(price))
+    limit = Decimal(pct) / 100
+    return _money(ref * (1 - limit)), _money(ref * (1 + limit))
 
-    # 若昨晚仍选中持仓，直接续持，避免虚构一次卖出再买入。
-    if pos and pos["code"] != target:
-        code = pos["code"]
-        price = _opening(code, bars.get(code) or {}, limits)
-        if price is None:
-            notes.append(f"{code} 缺量价或开盘触板，卖出顺延")
-        else:
-            sell = _trade(day, code, "sell", pos["qty"], price, state["day"])
-            cash = _money(cash + sell["gross"] - sell["fees"])
-            trades.append(sell)
-            pos = None
 
-    if target and not pos:
-        price = _opening(target, bars.get(target) or {}, limits)
-        if price is None:
-            notes.append(f"{target} 缺量价或开盘触板，取消买入")
-        else:
-            budget = min(20000.0, cash * 0.20)
-            qty = int(budget / (100 * price)) * 100
-            minimum = 200 if target.startswith("688") else 100
-            while qty >= minimum:
-                buy = _trade(day, target, "buy", qty, price, plan["day"])
-                cost = _money(buy["gross"] + buy["fees"])
-                if cost <= budget:
-                    cash = _money(cash - cost)
-                    trades.append(buy)
-                    pos = dict(code=target, qty=qty, price=price, day=day, mark=price)
-                    break
-                qty -= 100
-            else:
-                notes.append(f"{target} 预算不足最低申报量，取消买入")
-    elif target and pos["code"] != target:
-        notes.append(f"{target} 原持仓未清，取消买入")
-
-    equity = cash
+def prepare(state, bars, limits=LIMITS):
+    """Only prior-close inputs, and at most one side of one instrument."""
+    pos, signal = state["position"], state["pending"]
+    target = signal["code"] if signal else None
+    if pos and pos["code"] == target:
+        return None
+    code = pos["code"] if pos else target
+    if not code or code not in limits:
+        return None
+    ref = bars.get(code, {}).get("close")
+    if not _positive(ref) or _money(ref) != ref:
+        return None
+    lower, upper = bands(ref, limits[code])
+    maximum = 100000 if code.startswith("688") else 300000 if code.startswith("30") else 1000000
     if pos:
-        closing = (bars.get(pos["code"]) or {}).get("close")
+        side, qty, limit = "sell", pos["qty"], lower
+    else:
+        # Our 2% entry buffer is a portfolio choice, not an exchange rule.
+        limit = min(upper, _money(Decimal(str(ref)) * Decimal("1.02")))
+        budget = min(20000.0, state["cash"] * .20)
+        side = "buy"
+        qty = min(maximum, int(budget / (100 * limit)) * 100)
+        while qty >= (200 if code.startswith("688") else 100):
+            trial = _trade(None, code, side, qty, limit, state["day"])
+            if _money(trial["gross"] + trial["fees"]) <= budget:
+                break
+            qty -= 100
+        else:
+            return None
+    if not 0 < qty <= maximum or int(qty) != qty:
+        return None
+    return dict(code=code, side=side, qty=qty, limit=limit, reference=ref, day=state["day"])
+
+
+def _fill(order, day, bar, limits, historical):
+    if not all(_positive(bar.get(k)) for k in ("open", "prev_close", "volume")):
+        return None
+    price, ref = bar["open"], bar["prev_close"]
+    low, high = bands(ref, limits[order["code"]])
+    if ref != order["reference"] or not low < price < high or _money(price) != price:
+        return None
+    if not historical:
+        a = bar.get("auction") or {}
+        if (a.get("day") != day or a.get("open") != price or a.get("prev_close") != ref
+                or a.get("upper") != high or a.get("lower") != low
+                or not _positive(a.get("volume")) or a["volume"] < order["qty"]):
+            return None
+    if order["side"] == "buy" and not price < order["limit"] <= high:
+        return None
+    if order["side"] == "sell" and not low <= order["limit"] < price:
+        return None
+    trade = _trade(day, order["code"], order["side"], order["qty"], price, order["day"])
+    trade.update(limit=order["limit"], source="daily_proxy" if historical else "auction")
+    return trade
+
+
+def step(state, day, bars, signals, limits=LIMITS, *, historical=False):
+    """Reconcile one session. Only offline historical replay may substitute daily opens."""
+    d = date.fromisoformat(day)
+    if d.isoformat() != day or d.weekday() >= 5 or (state["day"] and day <= state["day"]):
+        raise ValueError("日期必须是严格递增的交易日")
+    pos = state["position"].copy() if state["position"] else None
+    cash = state["cash"]
+    trades, notes = [], []
+    order = state.get("order")
+    if order:
+        code = order["code"]
+        if code not in limits or state["day"] != order["day"]:
+            raise ValueError("委托证券或信号日不符")
+        if not historical:
+            expected = prepare(state, {code: {"close": order["reference"]}}, limits)
+            if expected != order or type(order["qty"]) is not int:
+                raise ValueError("封存限价、股数或方向与原信号不一致")
+        side, qty = order["side"], order["qty"]
+        if side not in ("buy", "sell"):
+            raise ValueError("未知方向")
+        allowed = ((side == "buy" and not pos and qty % 100 == 0
+                    and qty >= (200 if code.startswith("688") else 100))
+                   or (side == "sell" and pos and pos["code"] == code
+                       and pos["qty"] == qty and pos["day"] < day))
+        trade = _fill(order, day, bars.get(code, {}), limits, historical) if allowed else None
+        if trade and side == "buy":
+            cost = _money(trade["gross"] + trade["fees"])
+            if cost > min(20000, cash * .20):
+                raise ValueError("资金不足")
+            cash = _money(cash - cost)
+            pos = dict(code=code, qty=qty, price=trade["price"], day=day, mark=trade["price"])
+        elif trade:
+            cash = _money(cash + trade["gross"] - trade["fees"])
+            pos = None
+        if trade:
+            trades.append(trade)
+        else:
+            notes.append(f"{code} 未满足竞价证据、价格、资金或可卖条件，未记成交。")
+    equity = cash
+    unverified = False
+    if pos:
+        closing = bars.get(pos["code"], {}).get("close")
         if _positive(closing):
             pos["mark"] = _money(closing)
         else:
-            notes.append(f"{pos['code']} 缺收盘价，沿用上次估价")
+            unverified = True
+            notes.append(f"{pos['code']} 缺收盘价，沿用上次估价。")
         equity = _money(cash + pos["mark"] * pos["qty"])
     peak = max(equity, state["peak"])
     drawdown = round(1 - equity / peak, 10)
-    return dict(day=day, capital=state["capital"], cash=cash, equity=equity, peak=peak,
-                drawdown=drawdown, max_drawdown=max(drawdown, state["max_drawdown"]),
-                total_return=round(equity / state["capital"] - 1, 10),
-                position=pos, pending=pick(day, signals, limits), trades=trades, notes=notes,
-                trade_count=state["trade_count"] + len(trades),
-                total_fees=_money(state["total_fees"] + sum(t["fees"] for t in trades)))
+    result = dict(day=day, capital=state["capital"], cash=cash, equity=equity, peak=peak,
+                  drawdown=drawdown, max_drawdown=max(drawdown, state["max_drawdown"]),
+                  total_return=round(equity / state["capital"] - 1, 10),
+                  position=pos, pending=pick(day, signals, limits), trades=trades, notes=notes,
+                  trade_count=state["trade_count"] + len(trades),
+                  total_fees=_money(state["total_fees"] + sum(t["fees"] for t in trades)))
+    if unverified:
+        result["unverified"] = True
+    result["order"] = prepare(result, bars, limits)
+    if result["pending"] and not pos and not result["order"]:
+        notes.append("信号缺收盘价或预算不足最低申报量，不报买单。")
+    return result

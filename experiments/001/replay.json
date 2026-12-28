@@ -1,13 +1,14 @@
 {
-  "equity": 104057.4,
-  "total_return": 0.040574,
-  "max_drawdown": 0.0649335449,
-  "trade_count": 647,
-  "total_fees": 12725.6,
+  "equity": 99895.27,
+  "total_return": -0.0010473,
+  "max_drawdown": 0.074798559,
+  "trade_count": 365,
+  "total_fees": 6999.73,
+  "execution": "historical_daily_proxy_v2",
   "first": "2024-01-02",
   "last": "2025-12-31",
   "sessions": 485,
-  "held_days": 459,
+  "held_days": 282,
   "benchmark_20pct": 0.15514982865546392,
-  "mean_exposure": 0.17120531375115808
+  "mean_exposure": 0.10343417770199456
 }

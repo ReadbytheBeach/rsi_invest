@@ -1,0 +1,19 @@
+{
+  "session": "2026-12-28",
+  "main": {
+    "code": "002475.SZ",
+    "side": "buy",
+    "qty": 200,
+    "limit": 48.0,
+    "reference": 47.06,
+    "day": "2026-12-25"
+  },
+  "own": {
+    "code": "002475.SZ",
+    "side": "buy",
+    "qty": 200,
+    "limit": 48.0,
+    "reference": 47.06,
+    "day": "2026-12-25"
+  }
+}
