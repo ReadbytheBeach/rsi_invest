@@ -199,6 +199,16 @@ def decision(row, previous, key, state, deals, opening):
     prior = market_state(previous, key)
     if veto(prior):
         return "上期未开仓。" + veto(prior)
+    if (row.get("intraday") and (prior.get("order") or prior.get("target") or
+                                (key == "hk" and prior.get("position")))):
+        audit = row["intraday"][key]
+        if not audit["fills"]:
+            events = audit["events"][:2]
+            if events:
+                reason = next((e["reason"] for e in events if e["status"] in ("未申报", "未撮合", "未成交", "无委托", "待核验")), "")
+                if reason:
+                    return "未成交。" + reason
+            return "缺少完整的盘中申报与撮合回执，不补单。"
     if key == "hk":
         if prior.get("target") or prior["position"]:
             return " ".join(state.get("notes", [])) or "南向计划未满足执行条件。"

@@ -3,6 +3,7 @@
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from hashlib import sha256
+from http.client import HTTPException
 import json
 import math
 from pathlib import Path
@@ -224,6 +225,38 @@ def _observation(symbol, d, stage, folder):
     return dict(at=t, price=float(price), volume=int(qty))
 
 
+def _alternate_pre(symbol, d, folder):
+    """只核对申报参考价。不得用普通报价推断竞价分笔。"""
+    previous = session(d, -1)
+    root = folder.parent.parent
+    path = root / f"{symbol}-{previous}.json"
+    if not path.is_file():
+        raise ValueError("缺前一交易日已存收盘依据")
+    item, = json.loads(path.read_bytes())["chart"]["result"]
+    meta = item["meta"]
+    if (meta["symbol"] != symbol or meta["currency"] != "HKD"
+            or datetime.fromtimestamp(item["timestamp"][-1], HK).date() != previous):
+        raise ValueError("前一交易日资料不符")
+    close = item["indicators"]["quote"][0]["close"][-1]
+    ticker = "hk0" + symbol[:4]
+    raw = read_public(folder/f"pre-{ticker}.alt", "https://qt.gtimg.cn/q=" + ticker)
+    fields = raw.decode("gb18030", "replace").split("~")
+    stamp = datetime.strptime(fields[30], "%Y/%m/%d %H:%M:%S").replace(tzinfo=HK)
+    if (not fields[0].startswith("v_"+ticker+"=") or fields[2] != ticker[2:]
+            or stamp > datetime.now(HK) or not _positive(close)):
+        raise ValueError("盘前备用行情不符")
+    if stamp.date() == previous and stamp.hour >= (12 if previous == HALF else 16):
+        ref = float(fields[3])
+    elif stamp.date() == d and stamp.hour == 9 and stamp.minute < 15:
+        ref = float(fields[4])
+    else:
+        raise ValueError("盘前备用行情过期")
+    if not _positive(ref) or ref != round(close,3):
+        raise ValueError("备用参考价与前收存在冲突")
+    atomic(folder/f"pre-{ticker}.alt", raw)
+    return dict(ref=ref, buy=_price(ref * 1.01), sell=_price(ref * .99, True), source="cross_checked")
+
+
 def capture(cache: Path, day: str, stage: str):
     """在指定时段保存一次市场快照。仅限本地，不发送委托。"""
     now, d = datetime.now(HK), date.fromisoformat(day)
@@ -242,8 +275,13 @@ def capture(cache: Path, day: str, stage: str):
     for code in NAMES:
         try:
             snap["items"][code] = _observation(code, d, stage, folder)
-        except (OSError, ValueError, KeyError, TypeError, IndexError) as exc:
+        except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError) as exc:
             snap["errors"].append(code + " " + type(exc).__name__)
+            if stage == "pre" and isinstance(exc, (OSError, HTTPException)):
+                try:
+                    snap["items"][code] = _alternate_pre(code, d, folder)
+                except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError):
+                    pass
     now = datetime.now(HK)
     snap["time"] = now.strftime("%H:%M:%S")
     if now.date() != d or not _window(d, stage, snap["time"]):
@@ -497,7 +535,12 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
     trading = FIRST <= current <= LAST and south(current)
     data = _load_cn(day, cache) if trading else {}
     snap = _evidence(cache, current) if trading else {}
-    s = simulate(previous, current, bars, audit, snap, data)
+    allowed = snap
+    if day >= "2026-12-29" and trading:
+        import intraday
+        import intraday_hk
+        allowed = intraday_hk.restrict(snap, intraday.read(cache.parent.parent, day, "hk"))
+    s = simulate(previous, current, bars, audit, allowed, data)
     s["evidence"] = {stage: sha256(json.dumps(item, sort_keys=True).encode()).hexdigest()
                      for stage, item in snap.items()}
     if not s["day"]:

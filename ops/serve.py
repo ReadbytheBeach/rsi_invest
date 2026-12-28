@@ -59,6 +59,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             live = STATE / "live.json"
             if live.exists():
                 data["live"] = json.loads(live.read_bytes())
+            intraday = STATE / "intraday.json"
+            if intraday.exists():
+                data["intraday"] = json.loads(intraday.read_bytes())
             data = json.dumps(data).encode()
         elif path == "/rag.json":
             if self.headers.get("Sec-Fetch-Site", "none") not in {"same-origin", "none"}:

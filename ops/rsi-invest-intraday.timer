@@ -1,0 +1,13 @@
+[Unit]
+Description=Paper orders and minute marks during the trading session
+[Timer]
+OnCalendar=Mon..Fri 2026-12-29..31 09..15:*:25 Asia/Shanghai
+OnCalendar=Mon..Fri 2026-12-29..31 16:00..19:25 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-01-* 09..15:*:25 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-01-* 16:00..19:25 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-02-01..26 09..15:*:25 Asia/Shanghai
+OnCalendar=Mon..Fri 2027-02-01..26 16:00..19:25 Asia/Shanghai
+AccuracySec=1s
+Persistent=false
+[Install]
+WantedBy=timers.target

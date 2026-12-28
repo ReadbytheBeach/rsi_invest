@@ -15,6 +15,8 @@ import decisions
 import fetch
 import hk
 import ledger
+import intraday
+import open_check
 import portfolio
 import run
 import signals_extra
@@ -176,6 +178,10 @@ def collect(day, cache, history, offline=False):
                 raise ValueError("期初委托与原有信号不匹配")
         main, own = dict(main, order=first["main"]), dict(own, order=first["own"])
     signals, control = prev.get("signals", {}), prev.get("own_signals", {})
+    main = intraday.gate(cache, day, "main", main)
+    own = intraday.gate(cache, day, "own", own)
+    north_prior = intraday.gate(cache, day, "bj", prev.get("bj", ledger.initial(15000)))
+    checks = {}
     missing = dict.fromkeys(NAMES)
     daily, week, status = missing, missing, ""
     scores = prev.get("evaluation", dict(n=0))
@@ -196,11 +202,21 @@ def collect(day, cache, history, offline=False):
             raise ValueError("行情不齐")
         if day != end and day != ZERO and main["day"] != end:
             raise ValueError("休市日不回填漏记成交")
+        if day >= intraday.START:
+            # 只核对本期评分涉及的开盘价，不改变训练和原始行情。
+            for session in (s for s in bars if START <= s <= end):
+                for symbol, bar in bars[session].items():
+                    observed = evidence.get(symbol) if session == day else None
+                    verified = open_check.verified_bar(folder, symbol, session, bar, observed)
+                    bars[session][symbol] = verified
+                    if session == day and verified.get("open_check"):
+                        checks[symbol] = verified["open_check"]
         for symbol, bar in bars[end].items():
             bar["auction"] = evidence.get(symbol)
         models = json.loads((book.HERE/"results.json").read_bytes())
-        p, q = (run.live_scores(ds, closes, models[k])[end] for k in ("frozen_graph", "frozen_own"))
-        for account_state in (main, own):
+        p = run.live_scores(ds, closes, models["frozen_graph"])[end]
+
+        def settle_account(account_state, new_scores):
             held = account_state.get("position")
             if held and account_state["day"] < end:
                 code = held["code"]
@@ -209,12 +225,25 @@ def collect(day, cache, history, offline=False):
                         b = data.get(code, {})
                         if b.get("div") or b.get("split", 1) != 1:
                             raise ValueError("中间交易日发生公司行动，待核验")
-        new_main = advance(main, bars[end], end, p)
-        new_own = advance(own, bars[end], end, q)
+            return advance(account_state, bars[end], end, new_scores)
+
+        new_main = settle_account(main, p)
+        try:
+            q = run.live_scores(ds, closes, models["frozen_own"])[end]
+            new_own = settle_account(own, q)
+        except Exception as exc:
+            print("Control unavailable", type(exc).__name__)
+            q = {}
+            new_own = dict(own, pending=None, order=None, trades=[], unverified=True,
+                           notes=["个股对照待核验，不影响主账户入账。"])
         if new_main.get("unverified"):
             status = "持仓估值或权益变动尚待核实。"
-        scores = score(history, bars, end)
-        daily, week = book.change(bars, end, end), book.change(bars, monday, end)
+        try:
+            scores = score(history, bars, end)
+            daily, week = book.change(bars, end, end), book.change(bars, monday, end)
+        except Exception as exc:
+            print("Performance statistics unavailable", type(exc).__name__)
+            scores = dict(n=0, unavailable=True)
         if main["day"] != end:
             signals, control = p, q
             # Diagnostic only. A missing explanation cannot change the trading decision.
@@ -222,7 +251,7 @@ def collect(day, cache, history, offline=False):
             if len(ds) >= 4 and p:
                 try:
                     sensitivity = portfolio.sensitivity(end, p, closes, models["frozen_graph"])
-                except (KeyError, ValueError, IndexError, TypeError):
+                except Exception:
                     print("Signal sensitivity unavailable", end)
         main, own = new_main, new_own
     except Exception as exc:
@@ -233,7 +262,7 @@ def collect(day, cache, history, offline=False):
         extras = signals_extra.summarize(day, json.loads(obs[-1].read_bytes()) if obs else {})
     else:
         extras = signals_extra.observe(day, cache)
-    north = submarket(bj, day, cache, prev.get("bj", ledger.initial(15000)), "北交所", auction=evidence)
+    north = submarket(bj, day, cache, north_prior, "北交所", auction=evidence)
     port = submarket(hk, day, cache, prev.get("hk"), "港股通")
     state = account(day, main, north["state"], port["state"], history)
     weekly = end != day or not hk.south(when)
@@ -242,6 +271,9 @@ def collect(day, cache, history, offline=False):
                 auction_checked=sorted(evidence), sensitivity=sensitivity,
                 changes=daily, week=week, status=status, weekly=weekly, monday=monday,
                 details=north["markdown"]+"\n\n"+port["markdown"])
+    if day >= intraday.START:
+        row["open_checks"] = checks
+        row["intraday"] = intraday.reconciliation(cache, row)
     if day >= START:
         decisions.assess(row, history, decisions.read_alerts(cache, day))
         row["details"] = (decisions.market_text(row, "bj", north) + "\n\n"
@@ -399,6 +431,12 @@ def render(row, history, output):
         rows[4:4] = [f"[下载三页交易简报 PPT]({day}.pptx)", "", goal_line(goal), "", section, "", decisions.summary(row), "",
                      f"沪深及北交所已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
                      "未核实的成交不入账。", "", "## 权益走势与行业变化", ""]
+    if row.get("intraday"):
+        if row["own"].get("unverified"):
+            rows.insert(-2, "个股对照账户待核验，本次差额仅按最近可用估值列示。")
+        if row["evaluation"].get("unavailable"):
+            rows.insert(-2, "当日方向预测统计未完成，不能据此判断模型效果。")
+        rows.insert(-2, intraday.markdown(row))
     note = ""
     if row.get("rag"):
         import rag

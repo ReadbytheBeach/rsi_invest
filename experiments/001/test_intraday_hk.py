@@ -1,0 +1,209 @@
+"""离线南向盘中测试。模拟快照只在内存中使用。"""
+
+from copy import deepcopy
+from datetime import date, datetime
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import hk
+from intraday_hk import evaluate, restrict
+
+
+CODE = "1810.HK"
+
+
+class IntradayHongKongTests(unittest.TestCase):
+    def setUp(self):
+        self.setup_day(hk.FIRST)
+
+    def setup_day(self, d):
+        self.day = d
+        self.old = dict(hk.initial(), day=str(hk.session(d, -1)), next=str(d),
+                        target=CODE, scores={CODE: .56})
+        self.old["entry_rule"] = dict(code=CODE, day=self.old["day"], probability=.56,
+                                      threshold=.50, blocked=False)
+        self.cn = dict(day=str(d), trading_day=True, eligible=["01810"], eligible_sell=["01810"],
+                       closed="下午" if d == hk.HALF else "正常", quota=1_000_000,
+                       quota_time=f"{d} 09:09:55", captured=f"{d}T09:10:03+08:00",
+                       ref_sell=.88, ref_buy=.83)
+        hour = "12" if d == hk.HALF else "16"
+        self.times = dict(pre="09:10:10", open="09:26:20", preclose=hour+":02:10", close=hour+":15:10")
+        self.items = dict(pre=dict(ref=25, buy=25.24, sell=24.76),
+                          open=dict(at="09:21:55", price=25., volume=200),
+                          preclose=dict(ref=26, sell=25.74),
+                          close=dict(at=hour+":08:45", price=26., volume=200))
+        self.snap = {s: dict(day=str(d), stage=s, time=t, items={CODE: self.items[s]})
+                     for s, t in self.times.items()}
+        self.snap["pre"]["cn"] = self.cn
+
+    def at(self, stage, prior, clock=None):
+        now = datetime.fromisoformat(f"{self.day}T{clock or self.times[stage]}+08:00")
+        return evaluate(self.old, now, self.snap, prior)
+
+    def cycle(self):
+        receipts = []
+        for stage in hk.STAGES:
+            receipts.append(self.at(stage, receipts))
+        return receipts
+
+    def settle(self, receipts, **overrides):
+        data = dict(self.cn, settle_sell=.86, settle_buy=.85)
+        data.update(overrides)
+        audit = {CODE: {"yahoo": "ok"}}
+        bars = {CODE: {self.day: (25, 26)}}
+        return hk.simulate(self.old, self.day, bars, audit, restrict(self.snap, receipts), data)
+
+    def carried(self):
+        pos = dict(code=CODE, qty=200, day=self.old["day"], price=25, last_close=25,
+                   mark=4200, basis=4300)
+        self.old.update(position=pos, sources={CODE: {"yahoo": "ok"}}, unverified=True)
+
+    def test_intraday_only_then_evening_settlement(self):
+        initial = deepcopy((self.old, self.snap))
+        receipts = self.cycle()
+        pre, first, sell, last = receipts
+        self.assertEqual([r["stage"] for r in receipts], list(hk.STAGES))
+        self.assertEqual((pre["side"], pre["qty"], pre["limit"]), ("buy", 200, 25.24))
+        gross = 25.24 * 200
+        self.assertEqual(pre["reserved"], hk._round((gross + sum(hk.costs(gross).values()))*.88,
+                                                     hk.ROUND_CEILING))
+        self.assertEqual(sell["side"], "sell")
+        self.assertFalse(pre["fills"] or sell["fills"])
+        self.assertEqual([t["price"] for r in receipts for t in r["fills"]], [25, 26])
+        self.assertEqual((first["fills"][0]["side"], last["fills"][0]["side"]), ("buy", "sell"))
+        self.assertNotIn("pnl", json.dumps(receipts, allow_nan=False))
+        self.assertFalse(self.settle(receipts, settle_buy=None)["trades"])
+        final = self.settle(receipts)
+        self.assertEqual([t["fx"] for t in final["trades"]], [.86, .85])
+        self.assertLess(final["cash"], final["equity"])
+        self.assertEqual((self.old, self.snap), initial)
+
+    def test_must_have_prior_order_and_no_backfill(self):
+        pre, first, sell, last = self.cycle()
+        for receipts in ([], [first], [pre, sell, last], [pre, pre, first]):
+            self.assertFalse(self.settle(receipts)["trades"])
+        self.assertFalse(self.at("open", [])["fills"])
+        self.assertFalse(self.at("open", [pre, first])["fills"])
+        self.assertFalse(self.at("preclose", [pre])["side"])
+        for receipts in ([pre, first], [pre, first, last], [pre, first, sell]):
+            state = self.settle(receipts)
+            self.assertEqual([t["side"] for t in state["trades"]], ["buy"])
+            self.assertEqual(state["position"]["code"], CODE)
+
+    def test_mismatch_or_tamper_rejected(self):
+        receipts = self.cycle()
+        for bad in (dict(price=24.98), dict(qty=400), dict(code="0700.HK"), dict(side="sell")):
+            with patch.dict(receipts[1]["fills"][0], bad):
+                self.assertFalse(self.settle(receipts)["trades"])
+        for bad in (dict(day="2026-12-24"), dict(time="09:15:00"), dict(time="09:10:01"), dict(limit=25.26)):
+            with patch.dict(receipts[0], bad):
+                self.assertFalse(self.settle(receipts)["trades"])
+        self.items["open"]["price"] = 24.98
+        self.assertFalse(self.settle(receipts)["trades"])
+
+    def test_preopen_rejects_stale_quota_ineligible_unfunded_or_blocked(self):
+        for bad in (dict(quota=0), dict(quota=500), dict(eligible=[]), dict(trading_day=False),
+                    dict(closed="下午"), dict(ref_sell=None), dict(ref_buy=0),
+                    dict(quota_time=f"{self.day} 09:01:00"), dict(quota_time=f"{self.day} 09:10:11"),
+                    dict(captured=f"{self.day}T09:16:00+08:00")):
+            with self.subTest(bad=bad), patch.dict(self.cn, bad):
+                self.assertFalse(self.at("pre", [])["side"])
+        rule = dict(day=self.old["day"], code=CODE, threshold=.52, probability=.52, blocked=False)
+        for bad in (dict(available=4200), dict(cash=4000), dict(currency="HKD"), dict(next=None),
+                    dict(target=None), dict(scores={CODE: .52}, entry_rule=rule),
+                    dict(entry_rule=dict(rule, blocked=True, probability=.56))):
+            with self.subTest(bad=bad), patch.dict(self.old, bad):
+                self.assertFalse(self.at("pre", [])["side"])
+        self.items["pre"]["buy"] = 25.26
+        self.assertFalse(self.at("pre", [])["side"])
+
+    def test_real_auction_windows_and_same_price_queue(self):
+        for bad in (dict(at="09:22:01"), dict(at="09:20:71"), dict(volume=199),
+                    dict(price=25.24), dict(price=25.01)):
+            with patch.dict(self.items["open"], bad):
+                self.assertFalse(any(r["fills"] for r in self.cycle()))
+        self.assertFalse(self.at("pre", [], "09:10:01")["side"])
+        self.assertFalse(self.at("pre", [], "09:15:00")["side"])
+        del self.snap["preclose"]
+        self.assertEqual(len(self.settle(self.cycle())["trades"]), 1)
+
+    def test_unsealed_signals_and_missing_evidence(self):
+        self.setup_day(date(2026, 12, 29))
+        del self.old["entry_rule"]
+        self.assertFalse(self.at("pre", [])["side"])
+        self.old.update(target=None, scores={CODE: .40338376})
+        self.assertIn("40.34%", self.at("pre", [])["reason"])
+        self.assertFalse(restrict({"pre": {"items": None}}, []))
+        self.assertFalse(restrict({}, []))
+
+    def test_only_prior_evidence_can_affect_a_decision(self):
+        receipts = self.cycle()
+        self.snap = {"pre": self.snap["pre"]}
+        self.assertEqual(receipts[0], self.at("pre", []))
+        self.assertFalse(self.at("open", [receipts[0]])["fills"])
+        self.carried()
+        self.old["sources"][CODE].update(actions={str(self.day): ["splits"]})
+        self.assertFalse(self.at("pre", [])["side"])
+
+    def test_clock_to_evening_ledger(self):
+        import intraday
+
+        self.setup_day(date(2026, 12, 29))
+        day = str(self.day)
+        prior = dict(day=self.old["day"], hk=self.old)
+        end = dict(self.cn, settle_sell=.86, settle_buy=.85)
+        with TemporaryDirectory() as tmp, patch.object(hk, "datetime") as clock, \
+                patch.object(hk, "history", return_value=({}, {})), \
+                patch.object(hk, "_load_cn", return_value=end):
+            cache = Path(tmp)
+            where = cache / "observations" / "hk"
+            folder = where / "auctions" / day
+            folder.mkdir(parents=True)
+            clock.now.return_value = datetime.fromisoformat(day + "T19:00:00+08:00")
+            for stage, snap in self.snap.items():
+                (folder / (stage + ".json")).write_text(json.dumps(snap))
+            # 即使四份报价齐全，没封存盘中回执也不能在晚间补交易。
+            self.assertFalse(hk.update(day, where, self.old)["state"]["trades"])
+            for when in self.times.values():
+                now = datetime.fromisoformat(f"{day}T{when}+08:00")
+                intraday.execute(cache, prior, now)
+                intraday.execute(cache, prior, now)
+            self.assertEqual(len(intraday.read(cache, day, "hk")), 4)
+            final = hk.update(day, where, self.old)["state"]
+            self.assertEqual([t["side"] for t in final["trades"]], ["buy", "sell"])
+
+    def test_existing_holding_is_sold_once_or_kept_for_review(self):
+        self.carried()
+        self.cn.update(eligible=[], quota=0)
+        receipts = self.cycle()
+        self.assertEqual(receipts[0]["side"], "sell")
+        self.assertEqual([t["side"] for r in receipts for t in r["fills"]], ["sell"])
+        self.assertEqual(len(self.settle(receipts)["trades"]), 1)
+        self.items["open"]["price"] = 24.76
+        late = self.cycle()
+        self.assertEqual([t["auction"] for r in late for t in r["fills"]], ["close"])
+        self.assertEqual(self.settle(late)["trades"][0]["auction"], "close")
+        for bad in (dict(review="停牌待核"), dict(last_close=26), dict(qty=100), dict(price=15)):
+            with patch.dict(self.old["position"], bad):
+                self.assertFalse(any(r["side"] for r in self.cycle()))
+        self.cn["eligible_sell"] = []
+        self.assertFalse(any(r["side"] for r in self.cycle()))
+        self.assertEqual(restrict(self.snap, [])["pre"]["items"][CODE], {"ref": 25})
+
+    def test_half_day_holiday_and_last_entry(self):
+        self.setup_day(hk.HALF)
+        self.assertEqual(len(self.settle(self.cycle())["trades"]), 2)
+        self.assertFalse(self.at("preclose", [], "16:02:10")["side"])
+        for d in (date(2027, 2, 10), date(2027, 2, 25), date(2027, 2, 27)):
+            self.setup_day(d)
+            self.assertFalse(any(r["side"] for r in self.cycle()))
+        self.setup_day(hk.LAST)
+        self.carried()
+        self.assertEqual(self.at("pre", [])["side"], "sell")
+
+
+if __name__ == "__main__":
+    unittest.main()

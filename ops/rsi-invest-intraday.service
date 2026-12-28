@@ -1,0 +1,13 @@
+[Unit]
+Description=Record intraday paper executions and refresh the local dashboard
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/state/rsi-invest/service
+Environment=PAPER_CACHE=%h/.local/state/rsi-invest
+Environment=OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+ExecStart=%h/miniconda3/bin/python -B ops/session.py
+UMask=0077
+TimeoutStartSec=25s
+NoNewPrivileges=true

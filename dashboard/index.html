@@ -51,6 +51,24 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
 @media(max-width:900px){.totals{grid-template-columns:repeat(3,minmax(0,1fr))}.totals b{font-size:15px}.venues{gap:8px}}
 @media(max-width:720px){.venues{grid-template-columns:1fr}.sharebar span{font-size:11px}.venue,.deal{padding:10px}.sharebar .venueName{display:none}}
 @media(max-width:430px){.totals{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sharebar span{font-size:10px}#goal .metrics{display:flex;flex-wrap:wrap;justify-content:space-between}}
+#intraday{overflow-wrap:anywhere}
+#execution{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));font-size:13px}
+#execution article{min-width:0;padding:0 16px}
+#execution article:first-child{padding-left:0}
+#execution article:last-child{padding-right:0}
+#execution article+article{border-left:1px solid var(--line)}
+#execution .row{gap:4px 8px;margin-bottom:5px}
+#execution .row b{color:var(--accent);font-weight:600}
+#execution .fill{color:var(--accent);font-weight:600}
+#execution .quote{display:flex;flex-wrap:wrap;gap:3px 12px;margin:5px 0}
+#execution .late{color:var(--amber)}
+#execution p{margin-top:4px;line-height:1.65}
+#executionNote{padding-top:9px;border-top:1px solid var(--line);margin-top:10px}
+@media(max-width:780px){
+  #execution{grid-template-columns:1fr;gap:10px}
+  #execution article{padding:0}
+  #execution article+article{border-left:none;border-top:1px solid var(--line);padding-top:10px}
+}
 #rag{overflow-wrap:anywhere}
 #ragForm{display:flex;gap:8px}
 #ragQuestion{min-width:0;flex:1;font:inherit;color:inherit;border:1px solid #adbfbb;border-radius:7px;padding:8px 11px}
@@ -76,6 +94,14 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
   <div id="meter" role="progressbar" aria-label="已完成拟合"></div>
   <div class="row quiet"><span id="start">9 只沪深股票 × 4 组逻辑回归</span><span id="finish">另设历史频率基准</span></div>
 </div>
+<section id="intraday" class="panel" aria-labelledby="executionTitle">
+  <div class="row">
+    <div class="bar"><h2 id="executionTitle">盘中模拟执行</h2><span id="executionPhase" class="pill">等待快照</span></div>
+    <small id="executionTime"></small>
+  </div>
+  <div id="execution"></div>
+  <p class="quiet" id="executionNote">仅纸面模拟，不连接券商。</p>
+</section>
 <div class="grid" id="nodes" aria-label="系统运行与温度"></div>
 <div class="grid">
   <section><div class="row"><h2>逐股训练进度</h2><small>点选格子查看损失</small></div><table id="matrix"><thead><tr><th>股票</th><th>自身</th><th>国内图</th><th>图＋费半</th><th>全连接</th></tr></thead><tbody></tbody></table>
@@ -227,6 +253,60 @@ function portfolio(p){
     (trades.length?'<div class="deals">'+trades.map(tradePanel).join('')+'</div>':'<p class="fignote">'+
         (p.phase==='盘前快照'?'盘前尚无成交。各市场计划中的限价和数量为模拟预案，成交需另行核验。':p.stale?'暂无已确认成交，部分记录待更新。':'当日无成交，原因及后续计划见各市场说明。')+'</p>');
 }
+const direction=side=>side==='buy'?'买入':side==='sell'?'卖出':'';
+function executionMarket(m,day,expired){
+  const hk=m.name==='港股通',currency=hk?'HK$':'¥';
+  const price=x=>Number.isFinite(x)?currency+fmt(x,hk?3:2):'—';
+  const stock=[m.stock,m.code].filter(Boolean).join(' ');
+  const order=direction(m.side)&&m.qty>0?(Number.isFinite(m.limit)?'限价':'拟')+direction(m.side)+' '+fmt(m.qty,0)+' 股'+(Number.isFinite(m.limit)?' × '+price(m.limit):' · 限价待核'):'';
+  const fills=(Array.isArray(m.fills)?m.fills:[]).filter(Boolean).map(f=>
+    '<p class="fill">'+esc(f.time||'')+' 模拟'+direction(f.side)+' '+(f.code&&f.code!==m.code?esc(f.code)+' ':'')+
+    fmt(f.qty,0)+' 股 × '+price(f.price)+'</p>').join('');
+  const hasMark=Number.isFinite(m.mark)&&m.mark>0&&m.quote_time;
+  let quote='';
+  if(hasMark){
+    quote='<div class="quote"><span>观察价 '+price(m.mark)+' <small>'+esc(m.quote_time)+'</small></span>'+
+      (expired(day+' '+m.quote_time)?'<span class="late">行情过期</span>':Number.isFinite(m.pnl)?'<span>毛浮盈亏 '+currency+profit(m.pnl)+'</span>':'')+'</div>';
+  }else if(stock||order||fills){
+    quote='<p class="quiet">暂无有效行情</p>';
+  }
+  return '<article><div class="row"><h3>'+esc(m.name)+'</h3><b>'+esc(m.status||'待更新')+(m.time?' <small>'+esc(m.time)+'</small>':'')+'</b></div>'+
+    (stock||order?'<p>'+esc([stock,order].filter(Boolean).join(' · '))+'</p>':'')+
+    fills+quote+(m.reason?'<p class="quiet">'+esc(m.reason)+'</p>':'')+'</article>';
+}
+function drawIntraday(s,connected=true){
+  const data=s.intraday,markets=Array.isArray(data?.markets)?data.markets.filter(Boolean):[];
+  const badge=$('executionPhase'),body=$('execution'),stamp=$('executionTime'),note=$('executionNote');
+  if(!data?.day||!markets.length){
+    badge.textContent=connected?'暂无盘中快照':'连接中断';
+    badge.className='pill offline';body.innerHTML='';stamp.textContent='';
+    note.textContent='仅纸面模拟，不连接券商。等待交易日数据，暂无模拟成交记录可核验。';
+    return;
+  }
+  const now=Date.now(),beijing=new Date(now+8*3600000).toISOString(),today=beijing.slice(0,10);
+  const {day,phase,updated,reconciled}=data;
+  const planned=phase==='盘前计划'&&(day>today||(day===today&&beijing.slice(11,16)<'09:15'));
+  const active=['盘前申报','开盘竞价','盘中跟踪','收盘竞价'].includes(phase);
+  const expired=stamp=>{
+    const age=now-Date.parse(String(stamp).replace(' ','T')+'+08:00');
+    return !Number.isFinite(age)||age< -30000||(!reconciled&&!planned&&
+      (day!==today||!String(stamp).startsWith(day)||(active&&age>180000)));
+  };
+  const previousDay=day<today;
+  const stale=!connected||(!reconciled&&(expired(updated)||(phase==='盘前计划'&&!planned)));
+  const state=reconciled?'盘后已对账':phase||'待核验';
+  badge.textContent=[day,state,!connected?'连接中断':previousDay?'历史快照':stale?'快照过期':''].filter(Boolean).join(' · ');
+  badge.className='pill'+(stale?' alarm':previousDay?' offline':'');
+  const count=markets.reduce((n,m)=>n+(Array.isArray(m.fills)?m.fills.length:0),0);
+  stamp.textContent='模拟成交 '+count+' 笔 · 快照更新 '+(updated||'时间待核');
+  const html=markets.map(m=>executionMarket(m,day,t=>stale||expired(t))).join('');
+  if(body.innerHTML!==html)body.innerHTML=html;
+  const p=s.live?.portfolio;
+  const ledger=p?.phase==='盘后账本'&&p.day<day?'上期收盘账本 '+p.day+'，详见下方前瞻账户。':'';
+  const status=reconciled?'已完成盘后核对，以盘后账本为准。':stale?'仅展示上次快照，暂不确认最新成交。':
+    planned?'仅展示预设委托，开盘后按竞价证据模拟撮合。':'模拟成交待盘后核对，毛浮盈亏未扣费用。';
+  note.textContent='仅纸面模拟，不连接券商。'+status+ledger;
+}
 function accounts(){
   const r=snapshot.replay;
   $('replay').innerHTML=r&&Number.isFinite(r.equity)?'<small>'+esc(r.first)+' 至 '+esc(r.last)+'　'+fmt(r.sessions,0)+' 个交易日</small><div class="metrics">'+metric('期末权益',fmt(r.equity))+metric('累计收益',pct(r.total_return))+metric('最大回撤',pct(r.max_drawdown))+'</div><div class="metrics">'+metric('成交笔数',fmt(r.trade_count,0))+metric('累计费用',fmt(r.total_fees))+metric('平均仓位',pct(r.mean_exposure))+'</div><div class="target"><small>20% 仓位对照收益</small><strong>'+pct(r.benchmark_20pct)+'</strong></div>':empty('等待历史回放结果');
@@ -306,6 +386,8 @@ $('ragExamples').onclick=event=>{
 };
 function render(s){
   if(s.started!==snapshot.started)selection=null;
+  const updateBook=!previous||JSON.stringify([s.live,s.replay])!==JSON.stringify([snapshot.live,snapshot.replay]);
+  drawIntraday(s);
   if(!ragManual&&JSON.stringify(s.live?.rag)!==JSON.stringify(snapshot.live?.rag))drawRag(s.live?.rag);
   snapshot=s;
   const total=Number.isInteger(s.total)&&s.total>0&&s.total<500?s.total:36;
@@ -318,7 +400,7 @@ function render(s){
   $('meter').innerHTML=Array.from({length:total},(_,i)=>'<span class="'+(i<done?'done':i===done&&s.phase==='training'?'active':'')+'"></span>').join('');
   $('start').textContent='开始　'+clock(s.started);
   $('finish').textContent=s.finished?'结束　'+clock(s.finished):s.phase==='training'?'9 只股票 × 4 组模型':'暂无结束时间';
-  drawFits();drawScore();accounts();
+  drawFits();drawScore();if(updateBook)accounts();
 }
 $('follow').onclick=()=>{selection=null;drawFits()};
 $('year').onchange=drawScore;
@@ -329,10 +411,11 @@ async function poll(){
     if(!r.ok)throw Error();
     const raw=await r.text(),s=JSON.parse(raw);
     if(!s.phase)throw Error();
-    if(previous!==raw){render(s);previous=raw}
+    if(previous!==raw){render(s);previous=raw}else drawIntraday(s);
     $('sync').className='';$('sync').textContent='状态更新　'+clock(s.updated);
     $('warning').textContent=s.phase==='failed'?'训练已中断，以下保留已收到的记录。':'';
   }catch{
+    drawIntraday(snapshot,false);
     $('sync').className='warn';$('sync').textContent='状态连接中断';
     $('warning').textContent=location.protocol==='file:'?'请通过本地仪表盘服务打开此页。':previous?'暂时无法读取状态，显示上次成功记录。稍后自动重试。':'等待本地状态文件，稍后自动重试。';
   }finally{clearTimeout(timeout);setTimeout(poll,snapshot.phase==='training'?250:1000)}

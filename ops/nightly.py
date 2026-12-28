@@ -147,6 +147,13 @@ def execute(day, mode, now, prepare_only=False):
     live = daily.render(row, history, folder)
     if latest:
         daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))
+        if row.get("intraday") and history and day == str(now.date()):
+            import intraday
+            try:
+                snapshot = intraday.view(CACHE, history[-1], now, final=row)
+                daily.write(CACHE/"intraday.json", json.dumps(snapshot, ensure_ascii=False, allow_nan=False))
+            except (KeyError, ValueError, TypeError, OSError) as err:
+                print("Intraday display unavailable:", type(err).__name__, file=sys.stderr)
     if mode == "seed":
         for name in files(day, row["weekly"]):
             daily.write(ROOT/name, (folder/name).read_text())
