@@ -33,7 +33,8 @@ def signal(row, key):
     code = min(scores, key=lambda c: (-scores[c], c)) if key != "hk" else max(scores, key=scores.get)
     p = scores[code]
     result = f"{MODELS[key]}中{STOCKS[code]}上涨概率最高，为 {p:.2%}"
-    result += "，超过 50% 门槛。" if p > .5 else "，未超过 50% 门槛。"
+    threshold = (row[key].get("entry_rule") or {}).get("threshold", .50)
+    result += f"，超过 {threshold:.0%} 门槛。" if p > threshold else f"，未超过 {threshold:.0%} 门槛。"
     return result + (explain(row, code) if key == "main" else "")
 
 
@@ -47,7 +48,7 @@ def trade_reason(key, trade, previous, entry):
     if key == "hk":
         if prior.get("next") != trade["day"] or prior.get("target") != code:
             raise ValueError("缺少港股通事前计划")
-        day = str(hk.session(date.fromisoformat(prior.get("report_day", previous["day"]))))
+        day = str(hk.session(date.fromisoformat((prior.get("entry_rule") or {}).get("day") or prior.get("report_day", previous["day"]))))
     else:
         day = trade["signal_day"]
         if prior["day"] != day:
@@ -61,16 +62,21 @@ def trade_reason(key, trade, previous, entry):
             raise ValueError("成交标的与事前买入信号不一致")
         if p is None:
             p = chosen.get("probability")
-        if p is None or p <= .50:
+        rule = prior.get("entry_rule") or {}
+        threshold = rule.get("threshold", .50)
+        if rule and (rule["blocked"] or rule["code"] != code or rule["probability"] != p):
+            raise ValueError("原买入预案未通过风控或与成交不符")
+        if p is None or p <= threshold:
             raise ValueError("缺少符合门槛的买入信号")
         when = "南向额度、名单、预算及开市竞价通过核验。" if key == "hk" else "竞价量足，开盘价低于买入限价。"
-        reason = f"{day} {MODELS[key]}选中{STOCKS[code]}，上涨概率 {p:.2%} 居首且超过 50%。"
+        reason = f"{day} {MODELS[key]}选中{STOCKS[code]}，上涨概率 {p:.2%} 居首且超过 {threshold:.0%}。"
         return day, p, reason + (explain(previous, code) if key == "main" else "") + when
     new_target = prior.get("pending")
     if new_target:
         reason = f"信号转向{STOCKS[new_target['code']]}（{new_target['probability']:.2%}），换股先卖。"
     else:
-        reason = signal(previous, key) + "按规则退出。"
+        reason = ("上期没有有效评分，按规则退出。" if not ranking(previous, key)
+                  else "候选股均未超过 50% 持有门槛，按规则退出。")
     return day, p, f"{day} " + reason
 
 
@@ -106,6 +112,14 @@ def transactions(rows):
                              pnl=pnl, return_rate=None if buy else pnl / basis,
                              weight=basis / previous["state"]["equity"] if buy else None,
                              due=trade.get("due"), signal_day=signal_day, probability=probability, reason=reason)
+                if buy:
+                    rule = market_state(previous, key).get("entry_rule") or {}
+                    value["threshold"] = rule.get("threshold", .5)
+                    value["brief"] = (f"上涨概率 {probability:.2%} 居首，超过 {value['threshold']:.0%} 门槛，"
+                                      + ("南向竞价通过。" if key == "hk" else "开盘价低于限价。"))
+                else:
+                    value["threshold"] = None
+                    value["brief"] = reason.removeprefix(f"{signal_day} ")
                 log.append(value)
                 if buy:
                     opened[key] = value
@@ -126,9 +140,20 @@ def order_text(order, total):
     return text
 
 
+def veto(state):
+    rule = state.get("entry_rule") or {}
+    if not rule.get("blocked"):
+        return ""
+    stock = STOCKS[rule["code"]]
+    odds = f"预测 {rule['probability']:.2%}，" if rule["probability"] is not None else ""
+    return f"{stock}{odds}须高于 {rule['threshold']:.0%}。{rule['reason']}。"
+
+
 def next_plan(row, key, state):
     if row["day"] >= bj.EXIT:
         return "本期停止交易。"
+    if veto(state):
+        return veto(state)
     if key == "hk":
         if (state["position"] or {}).get("review"):
             return "持仓待核验，暂停交易。"
@@ -169,6 +194,8 @@ def decision(row, previous, key, state, deals, opening):
     if not previous:
         return "缺上期计划，未模拟成交。"
     prior = market_state(previous, key)
+    if veto(prior):
+        return "上期未开仓。" + veto(prior)
     if key == "hk":
         if prior.get("target") or prior["position"]:
             return " ".join(state.get("notes", [])) or "南向计划未满足执行条件。"
@@ -297,7 +324,7 @@ def trade_csv(log):
         "fx":"折算汇率", "gross":"人民币成交额", "fees":"本笔费用含滑点", "cash_flow":"含费收支",
         "entry_day":"买入日", "basis":"买入含费成本", "pnl":"卖出配对净盈亏", "return_rate":"配对净收益率",
         "weight":"买入成本占上期组合权益", "due":"港股交收日", "signal_day":"信号日",
-        "probability":"该股原信号概率", "reason":"执行理由"
+        "probability":"该股原信号概率", "threshold":"原买入门槛", "brief":"一句话理由", "reason":"执行理由"
     }
     data = StringIO()
     writer = csv.writer(data, lineterminator="\n")
@@ -342,7 +369,7 @@ def markdown(p, image, csv_path=None):
                 detail = f"对应 {t['entry_day']} 买入，含费成本 {t['basis']:,.2f} 元。"
             if t["due"]:
                 detail += f"汇兑比率 {t['fx']:.5f}，预定 {t['due']} 交收。卖出正收益待交收后确认。"
-            lines.append(f"- **{t['side']}{t['name']}**　{t['reason']}{detail}")
+            lines.append(f"- **{t['side']}{t['name']}**　{t['brief']}{detail}")
     else:
         lines.append("盘前尚无成交。以下预案须等待竞价核验。" if p["phase"] == "盘前快照" else "今日无已确认的模拟成交。")
     if csv_path:

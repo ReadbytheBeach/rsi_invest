@@ -9,7 +9,9 @@ import allocation
 import auction
 import bj
 import book
+import brief
 import charts
+import decisions
 import fetch
 import hk
 import ledger
@@ -235,16 +237,23 @@ def collect(day, cache, history, offline=False):
     port = submarket(hk, day, cache, prev.get("hk"), "港股通")
     state = account(day, main, north["state"], port["state"], history)
     weekly = end != day or not hk.south(when)
-    return dict(day=day, main=main, own=own, bj=north["state"], hk=port["state"], state=state,
+    row = dict(day=day, main=main, own=own, bj=north["state"], hk=port["state"], state=state,
                 signals=signals, own_signals=control, evaluation=scores, observations=extras,
                 auction_checked=sorted(evidence), sensitivity=sensitivity,
                 changes=daily, week=week, status=status, weekly=weekly, monday=monday,
                 details=north["markdown"]+"\n\n"+port["markdown"])
+    if day >= START:
+        decisions.assess(row, history, decisions.read_alerts(cache, day))
+        row["details"] = (decisions.market_text(row, "bj", north) + "\n\n"
+                          + decisions.market_text(row, "hk", port))
+    return row
 
 
 def plan(s):
     if not s.get("day"):
         return "待核验"
+    if portfolio.veto(s):
+        return "暂缓新买入"
     if s["pending"]:
         t = s["pending"]
         return f"{NAMES[t['code']][1]}（{t['probability']:.2%}）"
@@ -269,6 +278,8 @@ def strategy(row, prev):
         result = "尚无走完两个后续开盘的配对预测，方向命中率和 Brier 暂不计分。"
     if row["status"]:
         lesson = row["status"]
+    elif portfolio.veto(s):
+        lesson = portfolio.veto(s)
     elif d == ZERO:
         lesson = ("历史回放中的模拟成本达到 12,725.60 元。每次信号改变都换仓的代价值得单独检验。"
                   "先保留原规则，再研究增加换仓门槛能否降低费用。")
@@ -306,7 +317,8 @@ flowchart TD
 
 今日主策略成本 {cost:,.2f} 元，权益差比上期变化 {delta:+.2f} 元。两者各按 5 万元比较，对照不计入总资产。{result}
 
-**规则保持固定。** 每次取上涨概率最高且超过 50% 的可评分样本。已有同股就续持，换股当日只卖，之后依新信号再决定买入。概率不包含涨跌幅大小与费用。即使猜对方向，收益也可能不足以覆盖成本。
+{decisions.summary(row)}
+**执行规则**　模型先选上涨概率最高且超过 50% 的样本。复盘和突发事件检查只可收紧新开仓条件。已有同股就续持，换股当日只卖，之后依新信号再决定买入。概率不包含涨跌幅大小与费用。即使猜对方向，收益也可能不足以覆盖成本。
 
 **后续检验**　对预先固定的两套策略同时比较扣费收益、回撤和概率误差。若增加上游输入持续扩大误差或增加交易成本，保留反例，不自动把当日经验写回模型。样本少时只记事实。
 
@@ -382,7 +394,9 @@ def render(row, history, output):
         write(output/"reports"/figure, allocation.render(snapshot))
         write(output/trade_path, portfolio.trade_csv(trades))
         section = portfolio.markdown(snapshot, figure, "../" + trade_path)
-        rows[4:4] = [goal_line(goal), "", section, "",
+        brief.export(dict(portfolio=snapshot, policy=row.get("policy"), opening=False, weekly=weekly,
+                          week_pnl=round(w,2)), output/"reports"/f"{day}.pptx")
+        rows[4:4] = [f"[下载三页交易简报 PPT]({day}.pptx)", "", goal_line(goal), "", section, "", decisions.summary(row), "",
                      f"沪深及北交所已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
                      "未核实的成交不入账。", "", "## 权益走势与行业变化", ""]
     md = "\n".join(rows)

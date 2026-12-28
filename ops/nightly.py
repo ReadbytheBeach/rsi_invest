@@ -11,6 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"experiments/001"))
+import brief
 import daily
 import fetch
 
@@ -27,7 +28,7 @@ def files(day, weekly):
     names = [f"reports/{day}.md", f"reports/{day}.svg", "reports/latest.md",
              f"strategies/{day}.md", f"paper/{day}.json"]
     if day >= daily.START:
-        names.extend([f"reports/{day}-allocation.svg", f"paper/trades/{day}.csv"])
+        names.extend([f"reports/{day}-allocation.svg", f"paper/trades/{day}.csv", f"reports/{day}.pptx"])
     if weekly:
         names.append("reports/weekly/" + date.fromisoformat(day).strftime("%G-W%V") + ".md")
     return names
@@ -58,7 +59,9 @@ def publish(row, folder):
             if p.is_symlink() or not p.is_file() or not p.resolve().is_relative_to(folder.resolve()):
                 raise ValueError("Unsafe report file")
             payload = p.read_bytes()
-            if any(key in payload for key in (b"/home/", b"/tmp/", b"PRIVATE KEY", b"github_pat_", b"ghp_", b".codex/")):
+            if name.endswith(".pptx"):
+                brief.verify(payload)
+            elif any(key in payload for key in (b"/home/", b"/tmp/", b"PRIVATE KEY", b"github_pat_", b"ghp_", b".codex/")):
                 raise ValueError("Private field detected")
             blob = git("hash-object", "-w", "--stdin", data=payload, env=env).strip().decode()
             git("update-index", "--add", "--cacheinfo", "100644", blob, name, env=env)

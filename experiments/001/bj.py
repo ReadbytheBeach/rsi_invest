@@ -238,4 +238,4 @@ def update(day: str, cache: Path, previous: dict | None, *, auction=None) -> dic
               f"最大回撤 {state['max_drawdown']:.2%}，累计成本 {state['total_fees']:,.2f} 元。",
               "", "从总资金中分配 15,000 元，每次新开仓最多使用本账户可用现金的 20%。成本含模拟税费及双边各 5 个基点滑点。"
               "按未复权价估算，分红送转和流动性会影响结果。"]
-    return dict(state=state, markdown="\n".join(lines))
+    return dict(state=state, markdown="\n".join(lines), instruction=instruction)

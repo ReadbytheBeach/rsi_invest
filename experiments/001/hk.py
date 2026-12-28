@@ -556,4 +556,4 @@ def update(day: str, cache: Path, previous: dict | None) -> dict:
         lines += ["", "雅虎日线缺量，以腾讯开盘价和成交量交叉核对，收盘仅供估算。"]
     lines += ["", "本金 35,000 元。印花税、交易费、两项征费、交收费分别计算，另估佣金与滑点。"
               "仅用有分笔证据的竞价限价盘模拟，卖款交收前不确认正收益。模型概率未扣成本。"]
-    return {"state": s, "markdown": "\n".join(lines) + "\n"}
+    return {"state": s, "markdown": "\n".join(lines) + "\n", "instruction": plan}

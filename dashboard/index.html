@@ -171,7 +171,7 @@ function tradePanel(t){
     '<p>含费收支 '+signed(t.cash_flow)+' 元'+(Number.isFinite(t.pnl)?'　卖出净盈亏 '+profit(t.pnl)+' 元':'')+'</p>'+
     (t.due?'<p>汇兑比率 '+fmt(t.fx,5)+'　预定 '+esc(t.due)+' 交收，卖出正收益在交收后确认。</p>':'')+
     (Number.isFinite(t.weight)?'<p>含费买入占上期权益 '+pct(t.weight)+'</p>':'')+
-    '<p class="quiet">交易理由　'+esc(t.reason||'暂无说明')+'</p></div>';
+    '<p class="quiet">交易理由　'+esc(t.brief||t.reason||'暂无说明')+'</p></div>';
 }
 function portfolio(p){
   const markets=(Array.isArray(p.markets)?p.markets:[]).filter(Boolean);
