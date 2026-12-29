@@ -1,0 +1,4 @@
+interface:
+  display_name: "多周期大单资金分析"
+  short_description: "按日到两年拆解资金变化，检验持续性、集中度和不同周期的分歧"
+  default_prompt: "用 $analyze-flow-horizons 分析这组大单资金，解释不同时间尺度下哪些判断成立、哪些证据还不足。"
