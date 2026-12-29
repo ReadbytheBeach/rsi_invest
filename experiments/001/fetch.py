@@ -2,11 +2,15 @@
 
 import argparse
 import datetime as dt
+import errno
 import hashlib
+from http.client import IncompleteRead
 import json
 import os
 from pathlib import Path
+import socket
 import time
+from urllib.error import URLError
 from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -16,6 +20,18 @@ STOCKS = ("002371.SZ", "688981.SS", "688126.SS", "002475.SZ",
           "300024.SZ", "002230.SZ", "600362.SS", "601088.SS", "688202.SS")
 START = dt.date(2020, 8, 1)
 END = dt.date(2025, 12, 31)
+
+
+def transport_error(exc):
+    """只重试短时网络故障。HTTP 拒绝、文件错误和校验失败不重试。"""
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(cause, (ConnectionError, TimeoutError, IncompleteRead)):
+        return type(cause).__name__
+    if isinstance(cause, socket.gaierror) and cause.errno == socket.EAI_AGAIN:
+        return "TemporaryNetworkError"
+    if isinstance(exc, URLError) and getattr(cause, "errno", None) in (errno.ENETUNREACH, errno.EHOSTUNREACH):
+        return "TemporaryNetworkError"
+    return ""
 
 
 def atomic(path, body):

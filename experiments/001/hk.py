@@ -2,22 +2,19 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
-import errno
 from hashlib import sha256
-from http.client import HTTPException, IncompleteRead
+from http.client import HTTPException
 import json
 import math
 from pathlib import Path
-import socket
 import time
-from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
 
 import numpy as np
 
-from fetch import atomic
+from fetch import atomic, transport_error as _transport_error
 from run import fit, predict
 
 
@@ -265,18 +262,6 @@ def _alternate_pre(symbol, d, folder):
         raise ValueError("备用参考价与前收存在冲突")
     atomic(folder/f"pre-{ticker}.alt", raw)
     return dict(ref=ref, buy=_price(ref * 1.01), sell=_price(ref * .99, True), source="cross_checked")
-
-
-def _transport_error(exc):
-    """只重试短时网络故障。HTTP 拒绝、文件错误和校验失败不重试。"""
-    cause = exc.reason if isinstance(exc, URLError) else exc
-    if isinstance(cause, (ConnectionError, TimeoutError, IncompleteRead)):
-        return type(cause).__name__
-    if isinstance(cause, socket.gaierror) and cause.errno == socket.EAI_AGAIN:
-        return "TemporaryNetworkError"
-    if isinstance(exc, URLError) and getattr(cause, "errno", None) in (errno.ENETUNREACH, errno.EHOSTUNREACH):
-        return "TemporaryNetworkError"
-    return ""
 
 
 def _retry_window(d):

@@ -68,6 +68,29 @@ class Intraday(unittest.TestCase):
         for day in ("2026-12-28","2027-01-01","2027-01-02","2027-02-10","2027-03-01"):
             self.assertFalse(it.active(at("09:15", day).date()))
 
+    def test_0926_slow_mainland_does_not_delay_hong_kong(self):
+        import runpy
+        import sys
+        from threading import Event
+
+        started = Event()
+        seen = []
+        def slow_mainland(*args):
+            seen.append(started.wait(timeout=1))
+            raise TimeoutError()
+
+        with patch.object(sys, "path", sys.path.copy()):
+            run = runpy.run_path(str(ROOT / "ops/capture.py"))["run"]
+        with patch.object(auction, "capture", side_effect=slow_mainland), \
+                patch.object(hk, "capture", side_effect=lambda *args: started.set()) as south:
+            run(self.cache, at("09:26:00"))
+        self.assertEqual(seen, [True])
+        south.assert_called_once_with(self.cache / "observations" / "hk", DAY, "open")
+        with patch.object(auction, "capture") as domestic, patch.object(hk, "capture") as south:
+            run(self.cache, at("09:28:00"))
+            domestic.assert_called_once()
+            south.assert_not_called()
+
     def test_simulate_then_reconcile(self):
         before = copy.deepcopy(self.row)
         self.tick("09:15:25")

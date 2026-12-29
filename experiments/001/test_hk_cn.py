@@ -1,10 +1,39 @@
 from datetime import datetime
+from http.client import RemoteDisconnected
 import unittest
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 
 import hk_cn as cn
 
 
 class SouthboundTests(unittest.TestCase):
+    def test_transient_morning_disconnect_then_complete_response(self):
+        item = next(i for i in cn.requests(self.day) if i[0] == "status")
+        response = MagicMock()
+        response.__enter__.return_value.read.return_value = b'{"status":[]}'
+        with patch.object(cn, "datetime") as clock, patch("time.sleep"), \
+                patch.object(cn, "urlopen", side_effect=[RemoteDisconnected(), response]) as get:
+            clock.now.return_value = self.am
+            _, data, meta, raw = cn.fetch(item)
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(data, {"status": []})
+        self.assertEqual(meta["attempts"], 2)
+        self.assertEqual(raw, b'{"status":[]}')
+
+    def test_no_retry_on_denial_bad_data_or_after_deadline(self):
+        item = next(i for i in cn.requests(self.day) if i[0] == "status")
+        for exc, now in [(HTTPError(item[1], 403, "denied", {}, None), self.am),
+                         (ValueError("bad"), self.am), (TimeoutError(), self.am.replace(minute=11)),
+                         (RemoteDisconnected(), self.pm)]:
+            with patch.object(cn, "datetime") as clock, patch("time.sleep"), \
+                    patch.object(cn, "urlopen", side_effect=exc) as get:
+                clock.now.return_value = now
+                _, data, _, raw = cn.fetch(item)
+                self.assertEqual(get.call_count, 1)
+                self.assertIsNone(data)
+                self.assertIsNone(raw)
+
     def setUp(self):
         self.day = "2026-12-28"
         self.am = datetime(2026, 12, 28, 9, 10, 30, tzinfo=cn.CN)

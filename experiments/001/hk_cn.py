@@ -8,9 +8,12 @@ import json
 import math
 from pathlib import Path
 import re
+import time as timer
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
+
+from fetch import transport_error
 
 CN = ZoneInfo("Asia/Shanghai")
 CODES = {"00700": "腾讯控股", "01810": "小米集团"}
@@ -38,8 +41,22 @@ def fetch(item):
     name, url, ref = item
     meta = {"url": url}
     try:
-        with urlopen(Request(url, headers={"Referer": BASE + ref}), timeout=6) as response:
-            raw = response.read(1_000_000)
+        def download():
+            with urlopen(Request(url, headers={"Referer": BASE + ref}), timeout=6) as response:
+                return response.read(1_000_000)
+
+        try:
+            raw = download()
+        except (OSError, HTTPException) as exc:
+            # 盘前只重取故障接口。结算汇率留待盘后，额度时效仍由 market 核验。
+            failed = datetime.now(CN)
+            if name == "settle" or not transport_error(exc) or failed.strftime("%H%M") != "0910":
+                raise
+            timer.sleep(1)
+            if datetime.now(CN).replace(second=0, microsecond=0) != failed.replace(second=0, microsecond=0):
+                raise
+            meta["attempts"] = 2
+            raw = download()
         meta["sha256"] = hashlib.sha256(raw).hexdigest()
         data = raw.decode("utf-8") if name == "calendar" else json.loads(raw)
         if name not in ("calendar", "status"):

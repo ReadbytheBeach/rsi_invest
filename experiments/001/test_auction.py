@@ -1,7 +1,11 @@
 from datetime import datetime
+from http.client import RemoteDisconnected
+from io import BytesIO
 from tempfile import TemporaryDirectory
 from pathlib import Path
 import unittest
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 import auction
 from fetch import CN
@@ -31,3 +35,63 @@ class OpeningEvidence(unittest.TestCase):
             self.assertIn("002475.SZ",auction.read(Path(t),folder.name))
             (folder/"092802.txt").write_bytes(sample(price="47.62"))
             self.assertFalse(auction.read(Path(t),folder.name))
+
+
+class Capture(unittest.TestCase):
+    def setUp(self):
+        self.cache = Path(self.enterContext(TemporaryDirectory()))
+        self.folder = self.cache / "auction" / "2026-12-28"
+        self.now = datetime(2026, 12, 28, 9, 26, tzinfo=CN)
+        self.clock = self.enterContext(patch("auction.datetime", wraps=datetime)).now
+        self.clock.return_value = self.now
+        self.request = self.enterContext(patch("auction.urlopen"))
+        self.sleep = self.enterContext(patch("time.sleep"))
+
+    def test_short_disconnect_recovers(self):
+        self.request.side_effect = [RemoteDisconnected(), BytesIO(sample())]
+        auction.capture(self.cache, self.now)
+        self.assertEqual([c.kwargs["timeout"] for c in self.request.call_args_list], [4, 4])
+        self.sleep.assert_called_once_with(1)
+        self.assertEqual((self.folder / "092600.txt").read_bytes(), sample())
+
+    def test_empty_responses_stop_after_two_attempts(self):
+        self.request.side_effect = [BytesIO(b" \n"), BytesIO()]
+        self.clock.return_value = self.now.replace(minute=28)
+        auction.capture(self.cache, self.clock.return_value)
+        self.assertEqual(self.request.call_count, 2)
+        self.assertFalse(list(self.folder.glob("*")))
+
+    def test_no_retry_after_minute_boundary(self):
+        self.request.side_effect = RemoteDisconnected()
+        self.sleep.side_effect = lambda _: setattr(self.clock, "return_value", self.now.replace(minute=27))
+        auction.capture(self.cache, self.now)
+        self.request.assert_called_once()
+        self.assertFalse(list(self.folder.glob("*")))
+
+    def test_response_in_next_minute_is_discarded(self):
+        def delayed(*args, **kwargs):
+            self.clock.return_value = self.now.replace(minute=29)
+            return BytesIO(sample())
+        self.request.side_effect = delayed
+        self.clock.return_value = self.now.replace(minute=28)
+        auction.capture(self.cache, self.clock.return_value)
+        self.request.assert_called_once()
+        self.assertFalse(list(self.folder.glob("*")))
+
+    def test_no_retry_on_denial_or_bad_quote(self):
+        self.request.side_effect = [HTTPError(auction.URL, 403, "Denied", {}, None),
+                                    BytesIO(sample(price="0"))]
+        with self.assertRaises(HTTPError):
+            auction.capture(self.cache, self.now)
+        auction.capture(self.cache, self.now)
+        self.sleep.assert_not_called()
+        self.assertFalse(auction.read(self.cache, self.folder.name))
+
+    def test_already_sealed_minute(self):
+        self.folder.mkdir(parents=True)
+        path = self.folder / "092600.txt"
+        path.write_bytes(sample())
+        self.clock.return_value = self.now.replace(second=1)
+        auction.capture(self.cache, self.clock.return_value)
+        self.request.assert_not_called()
+        self.assertEqual(path.read_bytes(), sample())

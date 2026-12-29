@@ -1,4 +1,5 @@
 """Run time-bound quote checks separately from the end-of-day ledger."""
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 import json
@@ -12,9 +13,14 @@ import notices
 import fetch
 import hk
 
-if __name__ == "__main__":
-    now = datetime.now(fetch.CN)
-    cache = Path(os.environ["PAPER_CACHE"])
+def mainland(cache, now):
+    try:
+        auction.capture(cache, now)
+    except Exception as exc:
+        print("No mainland call observation", type(exc).__name__)
+
+
+def run(cache, now):
     minute = now.strftime("%H%M")
     stage = {"0910":"pre", "0926":"open", "1202":"preclose", "1215":"close",
              "1602":"preclose", "1615":"close"}.get(minute)
@@ -26,10 +32,17 @@ if __name__ == "__main__":
                 dest.parent.mkdir(exist_ok=True, parents=True)
                 fetch.atomic(dest, json.dumps(alerts, ensure_ascii=False).encode())
                 print("Issuer checks", len(alerts["checked"]), "alerts", len(alerts["events"]))
-        if minute in {"0926","0928"}:
-            try:
-                auction.capture(cache, now)
-            except Exception as exc:
-                print("No mainland call observation", type(exc).__name__)
-        if stage:
+        if minute == "0926":
+            # 各自独立落盘，任何一侧等待网络时另一侧仍可及时取得证据。
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                domestic = pool.submit(mainland, cache, now)
+                hk.capture(cache/"observations"/"hk", str(now.date()), stage)
+                domestic.result()
+        elif minute == "0928":
+            mainland(cache, now)
+        elif stage:
             hk.capture(cache/"observations"/"hk", str(now.date()), stage)
+
+
+if __name__ == "__main__":
+    run(Path(os.environ["PAPER_CACHE"]), datetime.now(fetch.CN))

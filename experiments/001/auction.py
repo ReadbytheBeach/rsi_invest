@@ -1,8 +1,9 @@
 """Keep time-stamped opening evidence locally. Never retroactively accept a closing quote."""
 from datetime import datetime
-import json
+from http.client import HTTPException
 import math
 from pathlib import Path
+import time
 from urllib.request import Request, urlopen
 
 import bj
@@ -44,16 +45,34 @@ def parse(raw, captured):
 
 
 def capture(cache, now):
-    if not bj._session(now.date()) or not "0925" <= now.strftime("%H%M") < "0930":
+    minute = now.strftime("%H%M")
+    if minute not in {"0926", "0928"} or not bj._session(now.date()):
         return
     path = cache/"auction"/str(now.date())
     path.mkdir(parents=True, exist_ok=True)
-    with urlopen(Request(URL, headers={"User-Agent":"Mozilla/5.0"}), timeout=9) as r:
-        raw = r.read()
-    captured = datetime.now(fetch.CN)
-    if captured.date() == now.date() and captured.strftime("%H%M") < "0930":
-        fetch.atomic(path/captured.strftime("%H%M%S.txt"),raw)
-        print("Opening quotes checked", len(parse(raw, captured)))
+
+    def available(stamp):
+        return (stamp.date() == now.date() and stamp.strftime("%H%M") == minute
+                and not any(path.glob(minute + "??.txt")))
+
+    for attempt in range(2):
+        if attempt:
+            time.sleep(1)
+        if not available(datetime.now(fetch.CN)):
+            return
+        try:
+            with urlopen(Request(URL, headers={"User-Agent":"Mozilla/5.0"}), timeout=4) as r:
+                raw = r.read()
+        except (OSError, HTTPException) as exc:
+            if attempt or not fetch.transport_error(exc):
+                raise
+            continue
+        if raw.strip():
+            captured = datetime.now(fetch.CN)
+            if available(captured):
+                fetch.atomic(path/captured.strftime("%H%M%S.txt"), raw)
+                print("Opening quotes checked", len(parse(raw, captured)))
+            return
 
 
 def read(cache: Path, day):
