@@ -70,13 +70,45 @@ def _receipt(snap, day, stage, prior):
     return r
 
 
+MISSING_PRINT = "缺有效竞价分笔或时间不符"
+
+
+def _opening_gap(packet, code):
+    errors = packet.get("errors") or []
+    if code not in packet["items"]:
+        if any(f"{code} {kind}" in errors for kind in (
+                "RemoteDisconnected", "ConnectionResetError", "ConnectionAbortedError", "IncompleteRead")):
+            return "开市竞价行情连接中断，缺少可核验的分笔，未确认成交。"
+        if f"{code} TimeoutError" in errors:
+            return "开市竞价行情请求超时，未确认成交。"
+    return MISSING_PRINT
+
+
+def display_reason(cache, receipt):
+    """旧回执只在展示时补充原因，必须与当时封存的同一份快照相符。"""
+    reason = receipt["reason"]
+    if (receipt["stage"] != "open" or receipt["status"] != "未成交"
+            or receipt["fills"] or reason != MISSING_PRINT):
+        return reason
+    try:
+        day = date.fromisoformat(receipt["day"])
+        snap = hk._evidence(cache / "observations" / "hk", day)
+        _receipt(snap, day, "open", [receipt])
+        return _opening_gap(snap["open"], receipt["code"])
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return reason
+
+
 def _print(snap, day, plan, opening):
     code, side = plan["code"], plan["side"]
     stage = "open" if opening else "close"
     tick = snap[stage]["items"].get(code) or {}
     if (not tick.get("at") or not _clock(tick["at"]) or tick["at"] > snap[stage]["time"]
             or type(tick.get("volume")) is not int):
-        raise ValueError("缺有效竞价分笔或时间不符")
+        # 无尝试次数的历史快照按原口径回放，保留已封存回执。
+        if opening and "attempts" in snap[stage]:
+            raise ValueError(_opening_gap(snap[stage], code))
+        raise ValueError(MISSING_PRINT)
     price = hk._fill(snap, day, code, side, opening)
     if price is None:
         raise ValueError("竞价成交量、报价档位或优于限价的条件未通过")

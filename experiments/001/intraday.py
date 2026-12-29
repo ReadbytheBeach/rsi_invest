@@ -325,6 +325,9 @@ def view(cache, previous, now, *, preview=None, final=None, source=quotes):
                 else:
                     costs[key] = (fill["price"], fill["qty"])
         if not preview and not final:
+            if key == "hk" and current:
+                import intraday_hk
+                item["reason"] = intraday_hk.display_reason(cache, current)
             cutoff = "0930"
             if current.get("stage") in ("pre","submit") and now.strftime("%H%M") >= cutoff:
                 item.update(status="未确认", reason="缺开盘撮合回执，不补单。")

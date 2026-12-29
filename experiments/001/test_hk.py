@@ -185,5 +185,108 @@ class SouthboundAccounting(unittest.TestCase):
         self.assertFalse(self.run_day()["trades"])
 
 
+class OpeningCaptureTests(unittest.TestCase):
+    """仅在临时目录模拟开市竞价。断连可重试，封存后不可覆盖。"""
+
+    def setUp(self):
+        tmp = TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.cache = Path(tmp.name)
+        self.day = "2026-12-29"
+        self.now = datetime(2026, 12, 29, 9, 26, tzinfo=hk.HK)
+        self.calls = []
+        self.failure = "once"
+        for mock in (patch.object(hk, "datetime", wraps=datetime),
+                     patch.object(hk, "read_public", side_effect=self.read_public),
+                     patch("time.sleep")):
+            mock.start()
+            self.addCleanup(mock.stop)
+        hk.datetime.now.side_effect = lambda tz: self.now
+
+    def read_public(self, path, url, *args, **kwargs):
+        from http.client import RemoteDisconnected
+        self.calls.append(path)
+        code = "01810" if "01810" in path.name else "00700"
+        stamp = self.now.replace(hour=9, minute=21, second=12)
+        if path.suffix == ".quote":
+            if self.failure == "both_quotes":
+                raise RemoteDisconnected()
+            if self.failure == "denied":
+                from urllib.error import HTTPError
+                raise HTTPError(url, 403, "Forbidden", {}, None)
+            first = code == "01810" and self.failure == "once" and len(self.paths(".quote")) == 1
+            price = 24980 if first else 25000
+            data = dict(f57=code, f59=3, f43=price, f46=price, f86=int(stamp.timestamp()))
+        else:
+            self.assertEqual(path.suffix, ".ticks")
+            price = "25.000"
+            if code == "01810":
+                if self.failure == "invalid":
+                    price = "25.020"
+                elif self.failure == "deadline":
+                    self.now = self.now.replace(minute=27)
+                    raise RemoteDisconnected()
+                elif self.failure == "always" or len(self.paths(".ticks")) == 1:
+                    raise RemoteDisconnected()
+            data = dict(code=code, market=116, details=[f"09:21:12,{price},300,0,2"])
+        return json.dumps({"data": data}).encode()
+
+    def paths(self, suffix, code="01810"):
+        return [p for p in self.calls if p.suffix == suffix and code in p.name]
+
+    def test_retry_fetches_a_new_pair_only_for_failed_stock(self):
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(set(snap["items"]), set(hk.NAMES))
+        self.assertEqual(snap["attempts"], {"0700.HK": 1, "1810.HK": 2})
+        self.assertFalse(snap["errors"])
+        self.assertEqual(snap["items"]["1810.HK"]["price"], 25.0)
+        quotes, ticks = self.paths(".quote"), self.paths(".ticks")
+        self.assertEqual(len(quotes), 2)
+        self.assertNotEqual(quotes[0].parent, quotes[1].parent)
+        self.assertEqual([p.parent for p in ticks], [p.parent for p in quotes])
+        for suffix in (".quote", ".ticks"):
+            self.assertEqual(len(self.paths(suffix, "00700")), 1)
+
+    def test_both_quote_connections_dropped_before_any_tick(self):
+        self.failure = "both_quotes"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(snap["items"], {})
+        self.assertEqual(snap["attempts"], {code: 2 for code in hk.NAMES})
+        self.assertEqual(snap["errors"], [code+" RemoteDisconnected" for code in hk.NAMES])
+        self.assertEqual([p.suffix for p in self.calls], [".quote"] * 4)
+
+    def test_access_denied_is_not_retried(self):
+        self.failure = "denied"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(snap["attempts"], {code: 1 for code in hk.NAMES})
+        self.assertEqual(len(self.calls), 2)
+
+    def test_persistent_disconnect_seals_once(self):
+        self.failure = "always"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(set(snap["items"]), {"0700.HK"})
+        self.assertIn("1810.HK RemoteDisconnected", snap["errors"])
+        self.assertEqual((len(self.paths(".quote")), len(self.paths(".ticks"))), (2, 2))
+        path = self.cache / "auctions" / self.day / "open.json"
+        saved, attempts = path.read_bytes(), self.calls.copy()
+        self.failure = "once"
+        self.now = self.now.replace(minute=28)
+        self.assertEqual(hk.capture(self.cache, self.day, "open"), snap)
+        self.assertEqual((path.read_bytes(), self.calls), (saved, attempts))
+
+    def test_no_retry_at_092700(self):
+        self.failure = "deadline"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertNotIn("1810.HK", snap["items"])
+        self.assertEqual((len(self.paths(".quote")), len(self.paths(".ticks"))), (1, 1))
+
+    def test_mismatched_print_is_not_a_transport_failure(self):
+        self.failure = "invalid"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertNotIn("1810.HK", snap["items"])
+        self.assertIn("1810.HK ValueError", snap["errors"])
+        self.assertEqual((len(self.paths(".quote")), len(self.paths(".ticks"))), (1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

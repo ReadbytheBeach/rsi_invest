@@ -3,10 +3,12 @@
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
 from hashlib import sha256
-from http.client import HTTPException
+from http.client import HTTPException, IncompleteRead
 import json
 import math
 from pathlib import Path
+import time
+from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from zoneinfo import ZoneInfo
@@ -257,6 +259,18 @@ def _alternate_pre(symbol, d, folder):
     return dict(ref=ref, buy=_price(ref * 1.01), sell=_price(ref * .99, True), source="cross_checked")
 
 
+def _interrupted(exc):
+    # HTTP 状态码、文件读写和行情校验失败均不重试。
+    if isinstance(exc, URLError):
+        exc = exc.reason
+    return isinstance(exc, (ConnectionError, TimeoutError, IncompleteRead))
+
+
+def _retry_window(d):
+    now = datetime.now(HK)
+    return now.date() == d and "09:22" <= now.strftime("%H:%M") < "09:27"
+
+
 def capture(cache: Path, day: str, stage: str):
     """在指定时段保存一次市场快照。仅限本地，不发送委托。"""
     now, d = datetime.now(HK), date.fromisoformat(day)
@@ -272,16 +286,37 @@ def capture(cache: Path, day: str, stage: str):
     snap = {"day": day, "stage": stage, "items": {}, "errors": []}
     if stage == "pre":
         snap["cn"] = _load_cn(day, cache)
+    if stage == "open":
+        snap["attempts"] = {code: 1 for code in NAMES}
+    failures, retry = {}, []
+    invalid = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError)
     for code in NAMES:
         try:
             snap["items"][code] = _observation(code, d, stage, folder)
-        except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError) as exc:
-            snap["errors"].append(code + " " + type(exc).__name__)
+        except invalid as exc:
+            failures[code] = type(exc).__name__
+            if stage == "open" and _interrupted(exc):
+                retry.append(code)
             if stage == "pre" and isinstance(exc, (OSError, HTTPException)):
                 try:
                     snap["items"][code] = _alternate_pre(code, d, folder)
-                except (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError):
+                except invalid:
                     pass
+    if retry and _retry_window(d):
+        time.sleep(2)
+        # 首次请求可能只留下报价。第二次独立取两份原件，禁止跨次拼接。
+        second = folder / "open-retry"
+        for code in retry:
+            if not _retry_window(d):
+                break
+            try:
+                second.mkdir(mode=0o700, exist_ok=True)
+                snap["attempts"][code] = 2
+                snap["items"][code] = _observation(code, d, stage, second)
+                del failures[code]
+            except invalid as exc:
+                failures[code] = type(exc).__name__
+    snap["errors"] = [code + " " + name for code, name in failures.items()]
     now = datetime.now(HK)
     snap["time"] = now.strftime("%H:%M:%S")
     if now.date() != d or not _window(d, stage, snap["time"]):

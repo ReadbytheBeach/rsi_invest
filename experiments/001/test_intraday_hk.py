@@ -130,6 +130,47 @@ class IntradayHongKongTests(unittest.TestCase):
         del self.snap["preclose"]
         self.assertEqual(len(self.settle(self.cycle())["trades"]), 1)
 
+    def test_disconnect_is_not_a_price_or_volume_rejection(self):
+        pre = self.at("pre", [])
+        packet = self.snap["open"]
+        packet.update(items={}, errors=[CODE+" RemoteDisconnected"], attempts={CODE: 2})
+        receipt = self.at("open", [pre])
+        self.assertIn("连接中断", receipt["reason"])
+        self.assertEqual((receipt["status"], receipt["fills"], receipt["reserved"]), ("未成交", [], 0))
+        self.assertFalse(self.settle([pre, receipt])["trades"])
+        packet["errors"] = ["0700.HK RemoteDisconnected", CODE+" ValueError"]
+        self.assertNotIn("连接中断", self.at("open", [pre])["reason"])
+        packet["items"][CODE] = dict(self.items["open"], price=pre["limit"])
+        self.assertIn("限价", self.at("open", [pre])["reason"])
+
+    def test_legacy_disconnect_explained_only_with_matching_snapshot(self):
+        import intraday
+
+        self.setup_day(date(2026, 12, 29))
+        day = str(self.day)
+        now = datetime.fromisoformat(day + "T09:35:00+08:00")
+        packet = self.snap["open"]
+        packet.update(items={}, errors=[CODE+" RemoteDisconnected"])
+        pre = self.at("pre", [])
+        receipt = self.at("open", [pre])
+        self.assertEqual(receipt["reason"], "缺有效竞价分笔或时间不符")
+        with TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            for r in (pre, receipt):
+                intraday.record_once(cache, "hk", r)
+            path = cache / "observations" / "hk" / "auctions" / day / "open.json"
+            path.parent.mkdir(parents=True)
+            def displayed():
+                view = intraday.view(cache, None, now, source=lambda *_: {})
+                return next(m["reason"] for m in view["markets"] if m["code"] == CODE)
+
+            self.assertEqual(displayed(), receipt["reason"])
+            path.write_text(json.dumps(packet))
+            self.assertIn("连接中断", displayed())
+            path.write_text(json.dumps(dict(packet, time="09:25:59")))
+            self.assertEqual(displayed(), receipt["reason"])
+            self.assertEqual(intraday.read(cache, day, "hk"), [pre, receipt])
+
     def test_unsealed_signals_and_missing_evidence(self):
         self.setup_day(date(2026, 12, 29))
         del self.old["entry_rule"]
