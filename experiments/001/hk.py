@@ -2,11 +2,13 @@
 
 from datetime import date, datetime, timedelta
 from decimal import Decimal, ROUND_CEILING, ROUND_FLOOR, ROUND_HALF_UP
+import errno
 from hashlib import sha256
 from http.client import HTTPException, IncompleteRead
 import json
 import math
 from pathlib import Path
+import socket
 import time
 from urllib.error import URLError
 from urllib.parse import urlencode
@@ -20,6 +22,7 @@ from run import fit, predict
 
 
 HK = ZoneInfo("Asia/Hong_Kong")
+QUOTE_BASE = "https://push2.eastmoney.com/api/qt/stock/"
 CNY_PER_HKD = 0.85483
 START_HKD = round(35000 / CNY_PER_HKD, 2)
 FIRST = date(2026, 12, 28)
@@ -45,7 +48,8 @@ def session(day, delta=0):
 def read_public(path, url):
     if path.exists():
         return path.read_bytes()
-    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10) as f:
+    timeout = 4 if url.startswith(QUOTE_BASE) else 10
+    with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=timeout) as f:
         raw = f.read()
     return raw
 
@@ -185,7 +189,7 @@ def _load_cn(day, cache):
         return {"day": day, "reasons": ["南向资料读取失败 " + type(exc).__name__]}
 
 
-def _observation(symbol, d, stage, folder):
+def _observation(symbol, d, stage, folder, received=None):
     """实时保存分笔证据。成交必须与同日行情时间戳、价格一致。"""
     code = "0" + symbol[:4]
     if stage == "preclose":
@@ -196,10 +200,12 @@ def _observation(symbol, d, stage, folder):
             raise ValueError("无当时的收市竞价参考价")
         price = ref["reference"][code]
         return dict(ref=price, sell=_price(price * .99, True))
-    base = "https://push2.eastmoney.com/api/qt/stock/"
+    base = QUOTE_BASE
     url = base + "get?secid=116." + code + "&fields=f43,f44,f45,f46,f47,f57,f58,f59,f60,f86,f124,f292,f169,f170,f116,f84"
     path = folder / f"{stage}-{code}.quote"
     raw = read_public(path, url)
+    if received is not None:
+        received.append("quote")
     if not path.exists():
         atomic(path, raw)
     q = json.loads(raw)["data"]
@@ -214,6 +220,8 @@ def _observation(symbol, d, stage, folder):
     url = base + "details/get?secid=116." + code + "&fields1=f1,f2,f3,f4,f5&fields2=f51,f52,f53,f54,f55&pos=-6"
     path = folder / f"{stage}-{code}.ticks"
     ticks = read_public(path, url)
+    if received is not None:
+        received.append("ticks")
     if not path.exists():
         atomic(path, ticks)
     data = json.loads(ticks)["data"]
@@ -259,11 +267,16 @@ def _alternate_pre(symbol, d, folder):
     return dict(ref=ref, buy=_price(ref * 1.01), sell=_price(ref * .99, True), source="cross_checked")
 
 
-def _interrupted(exc):
-    # HTTP 状态码、文件读写和行情校验失败均不重试。
-    if isinstance(exc, URLError):
-        exc = exc.reason
-    return isinstance(exc, (ConnectionError, TimeoutError, IncompleteRead))
+def _transport_error(exc):
+    """只重试短时网络故障。HTTP 拒绝、文件错误和校验失败不重试。"""
+    cause = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(cause, (ConnectionError, TimeoutError, IncompleteRead)):
+        return type(cause).__name__
+    if isinstance(cause, socket.gaierror) and cause.errno == socket.EAI_AGAIN:
+        return "TemporaryNetworkError"
+    if isinstance(exc, URLError) and getattr(cause, "errno", None) in (errno.ENETUNREACH, errno.EHOSTUNREACH):
+        return "TemporaryNetworkError"
+    return ""
 
 
 def _retry_window(d):
@@ -288,14 +301,16 @@ def capture(cache: Path, day: str, stage: str):
         snap["cn"] = _load_cn(day, cache)
     if stage == "open":
         snap["attempts"] = {code: 1 for code in NAMES}
+        snap["received"] = {code: [] for code in NAMES}
     failures, retry = {}, []
     invalid = (OSError, HTTPException, ValueError, KeyError, TypeError, IndexError)
     for code in NAMES:
         try:
-            snap["items"][code] = _observation(code, d, stage, folder)
+            snap["items"][code] = _observation(code, d, stage, folder, snap.get("received", {}).get(code))
         except invalid as exc:
-            failures[code] = type(exc).__name__
-            if stage == "open" and _interrupted(exc):
+            network = _transport_error(exc) if stage == "open" else ""
+            failures[code] = network or type(exc).__name__
+            if network:
                 retry.append(code)
             if stage == "pre" and isinstance(exc, (OSError, HTTPException)):
                 try:
@@ -312,10 +327,12 @@ def capture(cache: Path, day: str, stage: str):
             try:
                 second.mkdir(mode=0o700, exist_ok=True)
                 snap["attempts"][code] = 2
-                snap["items"][code] = _observation(code, d, stage, second)
+                # 只记录最后一轮的响应，返回内容仍须独立通过核验。
+                snap["received"][code] = []
+                snap["items"][code] = _observation(code, d, stage, second, snap["received"][code])
                 del failures[code]
             except invalid as exc:
-                failures[code] = type(exc).__name__
+                failures[code] = _transport_error(exc) or type(exc).__name__
     snap["errors"] = [code + " " + name for code, name in failures.items()]
     now = datetime.now(HK)
     snap["time"] = now.strftime("%H:%M:%S")

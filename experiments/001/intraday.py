@@ -299,6 +299,15 @@ def quotes(codes, now):
         return {}
 
 
+def _opening_feedback(cache, day, receipts):
+    import intraday_hk
+    path = cache / "observations" / "hk" / "auctions" / str(day) / "open.json"
+    try:
+        return intraday_hk.opening_feedback(day, json.loads(path.read_bytes()), receipts)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return intraday_hk.opening_feedback(day, {}, receipts)
+
+
 def view(cache, previous, now, *, preview=None, final=None, source=quotes):
     d = date.fromisoformat(final["day"]) if final else preview or now.date()
     day = str(d)
@@ -325,6 +334,8 @@ def view(cache, previous, now, *, preview=None, final=None, source=quotes):
                 else:
                     costs[key] = (fill["price"], fill["qty"])
         if not preview and not final:
+            if key == "hk" and hk.south(d) and now.strftime("%H%M") >= "0926":
+                item["opening"] = _opening_feedback(cache, d, prior)
             if key == "hk" and current:
                 import intraday_hk
                 item["reason"] = intraday_hk.display_reason(cache, current)
@@ -382,6 +393,8 @@ def reconciliation(cache, row):
         else:
             result = "盘中模拟成交与日终账本一致。"
         audit[key] = dict(events=times, fills=found, confirmed=len(confirmed), result=result)
+        if key == "hk" and hk.south(d):
+            audit[key]["opening"] = _opening_feedback(cache, d, receipts)
     return audit
 
 
@@ -392,6 +405,19 @@ def markdown(row):
         result = row["intraday"][key]
         log = " · ".join(e["time"]+" "+e["status"] for e in result["events"]) or "—"
         lines.append(f"| {name} | {log} | {len(result['fills'])} 笔 | {result['confirmed']} 笔 | {result['result']} |")
+    opening = row["intraday"]["hk"].get("opening", [])
+    if opening:
+        lines += ["", "### 港股通开市采集与模拟撮合", "",
+                  "| 股票 | 报价 | 分笔 | 重试次数 | 竞价数据核验 | 开市回执 |",
+                  "|---|---|---|---:|---|---|"]
+        for item in opening:
+            count = item["retries"] if item["retries"] is not None else "未记录"
+            check = "通过" if item["verified"] else "未通过"
+            if item["quote"] == "未记录" and item["connection"] in ("连接中断", "请求超时"):
+                check += "（" + item["connection"] + "）"
+            lines.append(f"| {hk.NAMES[item['code']]} | {item['quote']} | {item['ticks']} | "
+                         f"{count} | {check} | {item['status']} |")
+        lines += ["", "报价和分笔列显示最后一次采集结果。开市回执记录盘中判断，日终入账见上表。"]
     for key, (name, _) in portfolio.MARKETS.items():
         seen = set()
         for e in row["intraday"][key]["events"]:

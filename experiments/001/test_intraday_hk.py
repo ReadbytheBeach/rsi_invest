@@ -245,6 +245,102 @@ class IntradayHongKongTests(unittest.TestCase):
         self.carried()
         self.assertEqual(self.at("pre", [])["side"], "sell")
 
+    def feedback(self, packet, receipts):
+        from intraday_hk import opening_feedback
+        rows = opening_feedback(self.day, packet, receipts)
+        self.assertCountEqual([r["code"] for r in rows], hk.NAMES)
+        return {r["code"]: r for r in rows}
+
+    def test_feedback_without_orders_still_checks_both_stocks(self):
+        self.old.update(target=None, scores={CODE: .43})
+        packet = self.snap["open"]
+        packet["attempts"] = {"0700.HK": 1, CODE: 2}
+        packet["items"]["0700.HK"] = dict(at="09:20:00", price=359., volume=1)
+        rows = self.feedback(packet, self.cycle())
+        for code, retries in (("0700.HK", 0), (CODE, 1)):
+            item = rows[code]
+            self.assertEqual((item["connection"], item["retries"], item["status"]),
+                             ("已返回", retries, "无委托"))
+            self.assertIs(item["verified"], True)
+
+    def test_feedback_legacy_disconnect_has_no_retry_count(self):
+        packet = self.snap["open"]
+        packet.update(items={}, errors=[CODE + " RemoteDisconnected"])
+        receipts = self.cycle()
+        before = deepcopy((packet, receipts))
+        item = self.feedback(packet, receipts)[CODE]
+        self.assertEqual((item["connection"], item["retries"], item["status"]),
+                         ("连接中断", None, "未成交"))
+        self.assertIs(item["verified"], False)
+        self.assertEqual((packet, receipts), before)
+
+    def test_feedback_invalid_print_or_missing_snapshot(self):
+        prior = [self.at("pre", [])]
+        for bad in (dict(at="09:19:59"), dict(at="09:22:01"), dict(price=25.01),
+                    dict(volume=0), dict(volume=1.5), dict(volume=True)):
+            with self.subTest(bad=bad), patch.dict(self.items["open"], bad):
+                item = self.feedback(self.snap["open"], prior)[CODE]
+                self.assertIs(item["verified"], False)
+                self.assertEqual(item["status"], "缺回执")
+        for item in self.feedback({}, prior).values():
+            self.assertEqual((item["connection"], item["retries"], item["status"]),
+                             ("未记录", None, "缺回执"))
+            self.assertIs(item["verified"], False)
+
+    def test_feedback_in_report_preserves_failed_check_and_filters_errors(self):
+        import intraday
+
+        self.setup_day(date(2026, 12, 30))
+        day = str(self.day)
+        packet = self.snap["open"]
+        packet.update(items={}, errors=[CODE+" ValueError", "0700.HK RemoteDisconnected", "private message"],
+                      attempts={CODE: 1, "0700.HK": 2},
+                      received={CODE: ["quote", "ticks"], "0700.HK": ["quote"]})
+        with TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            where = cache / "observations" / "hk" / "auctions" / day
+            where.mkdir(parents=True)
+            (where / "open.json").write_text(json.dumps(packet))
+            for r in self.cycle()[:2]:
+                intraday.record_once(cache, "hk", r)
+            row = dict.fromkeys(intraday.portfolio.MARKETS, {"trades": []})
+            audit = intraday.reconciliation(cache, dict(row, day=day))
+            report = intraday.markdown(dict(intraday=audit))
+            self.assertIn("小米集团 | 已返回 | 已返回 | 0 | 未通过 | 未成交", report)
+            self.assertIn("腾讯控股 | 已返回 | 连接中断 | 1 | 未通过 | 无委托", report)
+            self.assertNotIn("private message", report)
+            self.assertNotIn("RemoteDisconnected", report)
+            self.assertNotIn("ValueError", report)
+            self.assertEqual(audit["hk"]["confirmed"], 0)
+
+    def test_feedback_matching_evidence_is_required_for_a_fill(self):
+        import intraday
+
+        self.setup_day(date(2026, 12, 30))
+        day = str(self.day)
+        packet = self.snap["open"]
+        packet.update(attempts={CODE: 2}, received={CODE: ["quote", "ticks"]})
+        now = datetime.fromisoformat(day + "T09:30:25+08:00")
+        with TemporaryDirectory() as tmp:
+            cache = Path(tmp)
+            path = cache / "observations" / "hk" / "auctions" / day / "open.json"
+            path.parent.mkdir(parents=True)
+            path.write_text(json.dumps(packet))
+            for receipt in self.cycle()[:2]:
+                intraday.record_once(cache, "hk", receipt)
+
+            def feedback():
+                view = intraday.view(cache, None, now, source=lambda *_: {})
+                rows = next(m["opening"] for m in view["markets"] if m["code"] == CODE)
+                return next(r for r in rows if r["code"] == CODE)
+
+            item = feedback()
+            self.assertEqual((item["retries"], item["verified"], item["status"]),
+                             (1, True, "模拟成交待复核"))
+            path.write_text(json.dumps(dict(packet, time="09:25:00")))
+            self.assertEqual(feedback()["status"], "证据不符")
+            self.assertFalse(feedback()["verified"])
+
 
 if __name__ == "__main__":
     unittest.main()

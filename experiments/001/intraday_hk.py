@@ -73,15 +73,79 @@ def _receipt(snap, day, stage, prior):
 MISSING_PRINT = "缺有效竞价分笔或时间不符"
 
 
-def _opening_gap(packet, code):
+def _connection_error(packet, code):
     errors = packet.get("errors") or []
-    if code not in packet["items"]:
-        if any(f"{code} {kind}" in errors for kind in (
-                "RemoteDisconnected", "ConnectionResetError", "ConnectionAbortedError", "IncompleteRead")):
-            return "开市竞价行情连接中断，缺少可核验的分笔，未确认成交。"
-        if f"{code} TimeoutError" in errors:
-            return "开市竞价行情请求超时，未确认成交。"
+    if any(f"{code} {kind}" in errors for kind in (
+            "RemoteDisconnected", "ConnectionResetError", "ConnectionAbortedError", "IncompleteRead")):
+        return "连接中断"
+    if f"{code} TimeoutError" in errors:
+        return "请求超时"
+    if any(f"{code} {kind}" in errors for kind in (
+            "TemporaryNetworkError", "ConnectionRefusedError", "ConnectionError", "BrokenPipeError", "URLError")):
+        return "连接失败"
+    if f"{code} HTTPError" in errors:
+        return "请求被拒或服务异常"
+    return ""
+
+
+def _opening_gap(packet, code):
+    problem = _connection_error(packet, code)
+    if code not in packet["items"] and problem:
+        return f"开市竞价行情{problem}，缺少可核验的分笔，未确认成交。"
     return MISSING_PRINT
+
+
+def _verified_print(tick, clock):
+    """数据质量检查不使用拟单或限价。撮合另须通过 _print 的全部条件。"""
+    try:
+        at, price, qty = tick["at"], tick["price"], tick["volume"]
+        return (_clock(at) and "09:20:00" <= at <= "09:22:00" and at <= clock
+                and hk._positive(price) and hk._price(price) == price
+                and type(qty) is int and qty > 0)
+    except (KeyError, ValueError, TypeError, ArithmeticError):
+        return False
+
+
+def opening_feedback(day, packet, receipts):
+    """逐股区分网络响应、竞价分笔和开市回执。只输出固定分类。"""
+    try:
+        _snapshot({"open": packet}, day, "open", "09:29:59")
+    except (ValueError, TypeError, AttributeError):
+        packet = {}
+    opened = next((r for r in receipts if r.get("stage") == "open"), None)
+    if opened and opened.get("evidence"):
+        try:
+            _receipt({"open": packet}, day, "open", receipts)
+        except (ValueError, TypeError, KeyError):
+            return [dict(code=code, connection="待核验", quote="待核验", ticks="待核验",
+                         retries=None, verified=False, status="证据不符") for code in hk.NAMES]
+    rows = []
+    for code in hk.NAMES:
+        tick = packet.get("items", {}).get(code, {})
+        received = packet.get("received", {}).get(code)
+        attempts = packet.get("attempts", {}).get(code)
+        problem = _connection_error(packet, code)
+        connection = "已返回" if tick or received == ["quote", "ticks"] else problem or "未记录"
+        if received is None:
+            # 历史快照没有逐接口记录，不推测在哪一步断开。
+            quote = ticks = "已返回" if tick else "未记录"
+        else:
+            quote = "已返回" if "quote" in received else problem or "未取得"
+            ticks = ("已返回" if "ticks" in received else
+                     "未请求" if "quote" not in received else problem or "未取得")
+        status = "缺回执"
+        if opened:
+            status = "无委托"
+            if opened.get("invalid"):
+                status = "待核验"
+            elif opened.get("code") == code:
+                status = opened.get("status")
+                if status not in ("未成交", "模拟成交待复核", "无委托"):
+                    status = "待核验"
+        rows.append(dict(code=code, quote=quote, ticks=ticks, connection=connection,
+                         retries=attempts-1 if type(attempts) is int and attempts in (1, 2) else None,
+                         verified=_verified_print(tick, packet.get("time")), status=status))
+    return rows
 
 
 def display_reason(cache, receipt):

@@ -9,6 +9,12 @@ import hk
 
 
 class HongKongTests(unittest.TestCase):
+    def test_auction_timeout_is_local_to_the_quote_host(self):
+        with TemporaryDirectory() as tmp, patch.object(hk, "urlopen") as request:
+            for host, timeout in [("push2.eastmoney.com", 4), ("query1.finance.yahoo.com", 10)]:
+                hk.read_public(Path(tmp) / "test", "https://" + host + "/api/qt/stock/get?secid=116.01810")
+                self.assertEqual(request.call_args.kwargs["timeout"], timeout)
+
     def test_calendar(self):
         eve = hk.session(date(2026, 12, 27))
         self.assertEqual(str(eve), "2026-12-24")
@@ -211,6 +217,13 @@ class OpeningCaptureTests(unittest.TestCase):
         if path.suffix == ".quote":
             if self.failure == "both_quotes":
                 raise RemoteDisconnected()
+            if self.failure == "timeout":
+                from urllib.error import URLError
+                raise URLError(TimeoutError("private message"))
+            if self.failure == "temporary_dns":
+                import socket
+                from urllib.error import URLError
+                raise URLError(socket.gaierror(socket.EAI_AGAIN, "private message"))
             if self.failure == "denied":
                 from urllib.error import HTTPError
                 raise HTTPError(url, 403, "Forbidden", {}, None)
@@ -238,6 +251,7 @@ class OpeningCaptureTests(unittest.TestCase):
         snap = hk.capture(self.cache, self.day, "open")
         self.assertEqual(set(snap["items"]), set(hk.NAMES))
         self.assertEqual(snap["attempts"], {"0700.HK": 1, "1810.HK": 2})
+        self.assertEqual(snap["received"]["1810.HK"], ["quote", "ticks"])
         self.assertFalse(snap["errors"])
         self.assertEqual(snap["items"]["1810.HK"]["price"], 25.0)
         quotes, ticks = self.paths(".quote"), self.paths(".ticks")
@@ -252,6 +266,7 @@ class OpeningCaptureTests(unittest.TestCase):
         snap = hk.capture(self.cache, self.day, "open")
         self.assertEqual(snap["items"], {})
         self.assertEqual(snap["attempts"], {code: 2 for code in hk.NAMES})
+        self.assertEqual(snap["received"], {code: [] for code in hk.NAMES})
         self.assertEqual(snap["errors"], [code+" RemoteDisconnected" for code in hk.NAMES])
         self.assertEqual([p.suffix for p in self.calls], [".quote"] * 4)
 
@@ -261,11 +276,24 @@ class OpeningCaptureTests(unittest.TestCase):
         self.assertEqual(snap["attempts"], {code: 1 for code in hk.NAMES})
         self.assertEqual(len(self.calls), 2)
 
+    def test_wrapped_timeout_is_classified_and_retried(self):
+        self.failure = "timeout"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(snap["attempts"], {code: 2 for code in hk.NAMES})
+        self.assertEqual(snap["errors"], [code+" TimeoutError" for code in hk.NAMES])
+
+    def test_temporary_name_resolution_failure_is_retried_once(self):
+        self.failure = "temporary_dns"
+        snap = hk.capture(self.cache, self.day, "open")
+        self.assertEqual(snap["attempts"], {code: 2 for code in hk.NAMES})
+        self.assertEqual(snap["errors"], [code+" TemporaryNetworkError" for code in hk.NAMES])
+
     def test_persistent_disconnect_seals_once(self):
         self.failure = "always"
         snap = hk.capture(self.cache, self.day, "open")
         self.assertEqual(set(snap["items"]), {"0700.HK"})
         self.assertIn("1810.HK RemoteDisconnected", snap["errors"])
+        self.assertEqual(snap["received"]["1810.HK"], ["quote"])
         self.assertEqual((len(self.paths(".quote")), len(self.paths(".ticks"))), (2, 2))
         path = self.cache / "auctions" / self.day / "open.json"
         saved, attempts = path.read_bytes(), self.calls.copy()
@@ -285,6 +313,7 @@ class OpeningCaptureTests(unittest.TestCase):
         snap = hk.capture(self.cache, self.day, "open")
         self.assertNotIn("1810.HK", snap["items"])
         self.assertIn("1810.HK ValueError", snap["errors"])
+        self.assertEqual(snap["received"]["1810.HK"], ["quote", "ticks"])
         self.assertEqual((len(self.paths(".quote")), len(self.paths(".ticks"))), (1, 1))
 
 
