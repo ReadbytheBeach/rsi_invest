@@ -115,6 +115,35 @@ class Trial(unittest.TestCase):
             with self.assertRaises(ValueError):
                 daily.collect(daily.ZERO, output, [row])
 
+    def test_three_trading_days_use_frozen_direction_not_future_or_previous_week(self):
+        a, b, c = "601088.SS", "002475.SZ", "688981.SS"
+
+        def sample(day, value):
+            return dict(day=day, changes={a: -.01, b: .01, c: .02},
+                        observations={a: {"ths_flow": value}, b: {"ths_flow": -1},
+                                      c: {"ths_flow": 0, "net": 17}})
+
+        now = sample("2027-01-04", 1)
+        before = [sample(d, 1) for d in ("2026-12-29", "2026-12-30", "2026-12-31")]
+        note = daily.flow_note(now, before)
+        self.assertIn("当日可核验 3/9", note)
+        self.assertIn("资料齐全 3 只） | 中国神华 | 立讯精密 |", note)
+        self.assertIn("跌 中国神华 | 涨 立讯精密", note)
+        self.assertIn("中芯国际", note)
+        before[-1]["observations"][a]["ths_flow"] = None
+        note = daily.flow_note(now, before + [sample("2027-01-05", 1)])
+        self.assertIn("资料齐全 2 只） | — | 立讯精密 |", note)
+        self.assertIn("资料齐全 0 只） | — | — |", daily.flow_note(now, before[:-1]))
+        self.assertEqual(daily.flow_note(sample("2027-01-01", 1), before), "")
+
+    def test_old_report_unchanged_and_missing_data_not_neutral(self):
+        record = dict(day="2026-12-29", changes={}, observations={"601088.SS": {"net": 0}})
+        self.assertEqual(daily.flow_note(record, []), "")
+        record["observations"]["601088.SS"]["ths_flow"] = None
+        note = daily.flow_note(record, [])
+        self.assertIn("当日可核验 0/9", note)
+        self.assertNotIn("净额为零", note)
+
     def test_no_broker_actions(self):
         state = ledger.initial(15000)
         with patch.object(bj, "update", side_effect=ValueError):

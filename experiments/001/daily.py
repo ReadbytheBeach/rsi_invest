@@ -261,7 +261,7 @@ def collect(day, cache, history, offline=False):
         obs = sorted((cache/"observations").glob(day.replace("-","")+"T*.json"))
         extras = signals_extra.summarize(day, json.loads(obs[-1].read_bytes()) if obs else {})
     else:
-        extras = signals_extra.observe(day, cache)
+        extras = signals_extra.observe(day, cache, trading=day == end)
     north = submarket(bj, day, cache, north_prior, "北交所", auction=evidence)
     port = submarket(hk, day, cache, prev.get("hk"), "港股通")
     state = account(day, main, north["state"], port["state"], history)
@@ -358,6 +358,49 @@ flowchart TD
 """
 
 
+def flow_note(row, history):
+    """只比较连续交易日各自封存的同花顺方向。缺失不能跨日拼接。"""
+    day, obs = row["day"], row["observations"]
+    if not any("ths_flow" in item for item in obs.values()) or ready(date.fromisoformat(day)) != day:
+        return ""
+    days = [day]
+    for _ in range(2):
+        days.insert(0, ready(date.fromisoformat(days[0]) - timedelta(days=1)))
+    snapshots = {r["day"]: r.get("observations", {}) for r in history if r["day"] < day}
+    snapshots[day] = obs
+    groups = {1: [], -1: [], 0: [], None: []}
+    streak = {1: [], -1: []}
+    opposite = {1: [], -1: []}
+    complete = 0
+    for code, (_, name) in NAMES.items():
+        series = [snapshots.get(d, {}).get(code, {}).get("ths_flow") for d in days]
+        current = series[-1]
+        groups[current].append(name)
+        if None not in series:
+            complete += 1
+            if current and series.count(current) == 3:
+                streak[current].append(name)
+        change = row["changes"].get(code)
+        if current and change is not None and current * change < 0:
+            opposite[current].append(name)
+
+    def names(items, prefix=""):
+        return prefix + "、".join(items) if items else "—"
+
+    def count(items):
+        return f"{len(items)} 只（{names(items)}）" if items else "0 只"
+
+    n = len(NAMES) - len(groups[None])
+    lines = [f"**同花顺大单方向**　沪深样本当日可核验 {n}/{len(NAMES)} 只。与东方财富金额分开统计，不参与模拟买卖。"]
+    if n:
+        lines += ["", "| 观察项 | 净流入 | 净流出 |", "|---|---|---|",
+                  f"| 当日 | {names(groups[1])} | {names(groups[-1])} |",
+                  f"| 连续三交易日（资料齐全 {complete} 只） | {names(streak[1])} | {names(streak[-1])} |",
+                  f"| 与当天涨跌相反 | {names(opposite[1], '跌 ')} | {names(opposite[-1], '涨 ')} |", "",
+                  f"净额为零 {count(groups[0])}。数据缺失 {count(groups[None])}。“—” 表示没有可列出的样本。"]
+    return "\n\n" + "\n".join(lines)
+
+
 def render(row, history, output):
     day, s, total = row["day"], row["main"], row["state"]
     weekly = row["weekly"]
@@ -408,8 +451,11 @@ def render(row, history, output):
     counts = (f"有 {len(news)} 股共 {sum(x['news'] for x in news)} 条个股标题样本，正向词与负向词各命中 "
               f"{sum(x['positive'] for x in news)} 和 {sum(x['negative'] for x in news)} 条。" if news else "无可核验的当日标题样本。")
     net = f"{len(funds)} 股有资金数据，合计净流入 {sum(funds)/10000:+,.2f} 万元。" if funds else "当日大单资金数据缺失或休市。"
+    direction = flow_note(row, history)
+    if direction:
+        net = "东方财富大单与超大单合计口径下，" + (net if funds else "当日金额缺失。")
     rows.extend(["", "后两列表示下一交易日开盘到再下一交易日开盘的上涨概率。预测与涨跌幅均按单只股票展示。", "",
-                 "## 新闻情绪与资金观察", "", counts+net+"这两项只旁观，不参与下单。缺失不当作零。", "",
+                 "## 新闻情绪与资金观察", "", counts+net+"这两项只旁观，不参与下单。缺失不当作零。"+direction, "",
                  "## 其他市场", "",row["details"], "", "## 策略评价", "",
                  f"沪深产业图对个股对照的累计权益差为 {s['equity']-row['own']['equity']:+.2f} 元。"
                  f"已有 {row['evaluation']['n']} 条到期配对预测。对照账户不计入本金。", "",
