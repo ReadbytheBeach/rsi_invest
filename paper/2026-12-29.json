@@ -1,0 +1,742 @@
+{
+  "day": "2026-12-29",
+  "main": {
+    "day": "2026-12-29",
+    "capital": 50000,
+    "cash": 44836.37,
+    "equity": 49993.37,
+    "peak": 50000,
+    "drawdown": 0.0001326,
+    "max_drawdown": 0.0001326,
+    "total_return": -0.0001326,
+    "position": {
+      "code": "601088.SS",
+      "qty": 100,
+      "price": 51.56,
+      "day": "2026-12-29",
+      "mark": 51.57
+    },
+    "pending": {
+      "day": "2026-12-29",
+      "code": "688981.SS",
+      "probability": 0.530231765877
+    },
+    "trades": [
+      {
+        "day": "2026-12-29",
+        "code": "601088.SS",
+        "side": "buy",
+        "qty": 100,
+        "price": 51.56,
+        "gross": 5156.0,
+        "signal_day": "2026-12-28",
+        "fees": 7.63,
+        "commission": 5.0,
+        "transfer": 0.05,
+        "stamp": 0.0,
+        "slippage": 2.58,
+        "limit": 52.76,
+        "source": "auction"
+      }
+    ],
+    "notes": [],
+    "trade_count": 1,
+    "total_fees": 7.63,
+    "order": {
+      "code": "601088.SS",
+      "side": "sell",
+      "qty": 100,
+      "limit": 46.41,
+      "reference": 51.57,
+      "day": "2026-12-29"
+    }
+  },
+  "own": {
+    "day": "2026-12-29",
+    "capital": 50000,
+    "cash": 44836.37,
+    "equity": 49993.37,
+    "peak": 50000,
+    "drawdown": 0.0001326,
+    "max_drawdown": 0.0001326,
+    "total_return": -0.0001326,
+    "position": {
+      "code": "601088.SS",
+      "qty": 100,
+      "price": 51.56,
+      "day": "2026-12-29",
+      "mark": 51.57
+    },
+    "pending": {
+      "day": "2026-12-29",
+      "code": "688981.SS",
+      "probability": 0.53757712652
+    },
+    "trades": [
+      {
+        "day": "2026-12-29",
+        "code": "601088.SS",
+        "side": "buy",
+        "qty": 100,
+        "price": 51.56,
+        "gross": 5156.0,
+        "signal_day": "2026-12-28",
+        "fees": 7.63,
+        "commission": 5.0,
+        "transfer": 0.05,
+        "stamp": 0.0,
+        "slippage": 2.58,
+        "limit": 52.76,
+        "source": "auction"
+      }
+    ],
+    "notes": [],
+    "trade_count": 1,
+    "total_fees": 7.63,
+    "order": {
+      "code": "601088.SS",
+      "side": "sell",
+      "qty": 100,
+      "limit": 46.41,
+      "reference": 51.57,
+      "day": "2026-12-29"
+    }
+  },
+  "bj": {
+    "day": "2026-12-29",
+    "capital": 15000,
+    "cash": 15000,
+    "equity": 15000,
+    "peak": 15000,
+    "drawdown": 0.0,
+    "max_drawdown": 0.0,
+    "total_return": 0.0,
+    "position": null,
+    "pending": null,
+    "trades": [],
+    "notes": [],
+    "trade_count": 0,
+    "total_fees": 0.0,
+    "order": null,
+    "probabilities": {
+      "920593.BJ": 0.38666667,
+      "920185.BJ": 0.48
+    }
+  },
+  "hk": {
+    "day": "2026-12-29",
+    "currency": "CNY",
+    "cash": 35000.0,
+    "equity": 35000.0,
+    "available": 35000.0,
+    "fees": 0.0,
+    "count": 0,
+    "trade_count": 0,
+    "trade": null,
+    "trades": [],
+    "notes": [
+      "缺当日结算汇兑比率，不补记成交",
+      "缺当日结算汇兑比率"
+    ],
+    "unverified": true,
+    "unsettled": [],
+    "position": null,
+    "next": "2026-12-30",
+    "target": "0700.HK",
+    "scores": {
+      "0700.HK": 0.51732949,
+      "1810.HK": 0.51713124
+    },
+    "samples": 1210,
+    "sources": {
+      "0700.HK": {
+        "yahoo": "168d67d75f598a06ab33a2c6db9ea09761a89478ecceae7e1ddf74d1248bba27",
+        "actions": {
+          "2021-05-24": [
+            "dividends"
+          ],
+          "2022-05-20": [
+            "dividends"
+          ],
+          "2023-05-19": [
+            "dividends"
+          ],
+          "2024-05-17": [
+            "dividends"
+          ],
+          "2025-05-16": [
+            "dividends"
+          ],
+          "2026-05-15": [
+            "dividends"
+          ]
+        },
+        "2026-12-24": "6cbdb66088e261707e5b996555979a1dddc1971ad2d476d094bb1d88f8dd606d"
+      },
+      "1810.HK": {
+        "yahoo": "409588c91178649a45bcf59e15de0a1907e0ead537b8d39318271ccd2d961735",
+        "2026-12-24": "085e007a56d08619f10e3c0772dc37cf787171203e996dde3d75ce7e3e2d6f95"
+      }
+    },
+    "report_day": "2026-12-29",
+    "evidence": {
+      "pre": "4400c2e4c368688f4502718be2fe1c149fc3b058cab13bf29361b5a6b3e11214",
+      "open": "6e3039280e8eda83f2a7d1e5c8609296e78518e178b1322e1eed7f7b6b498ab1",
+      "preclose": "ca0297bb4843719a4484db842e689e9991c72169e62671c95fa1dd13d8077854",
+      "close": "b59c5dd4d9a9bdbf10eb3c709c148be4a60cd23c8b6d96d9eeec33257e17d089"
+    },
+    "entry_rule": {
+      "day": "2026-12-29",
+      "code": "0700.HK",
+      "probability": 0.51732949,
+      "threshold": 0.5,
+      "n": 0,
+      "blocked": false,
+      "reason": ""
+    }
+  },
+  "state": {
+    "equity": 99993.37,
+    "day": "2026-12-29",
+    "total_return": -6.63e-05,
+    "cash": 94836.37,
+    "available": 94836.37,
+    "held_value": 5157.0,
+    "trade_count": 1,
+    "total_fees": 7.63,
+    "position": {
+      "code": "601088.SS",
+      "qty": 100,
+      "price": 51.56,
+      "day": "2026-12-29",
+      "mark": 51.57
+    },
+    "pending": {
+      "day": "2026-12-29",
+      "code": "688981.SS",
+      "probability": 0.530231765877
+    },
+    "drawdown": 6.630000000007463e-05,
+    "max_drawdown": 6.630000000007463e-05,
+    "notes": [
+      "沪深 49,993.37 元 · 北交 15,000.00 元 · 港股通 35,000.00 元"
+    ]
+  },
+  "signals": {
+    "002371.SZ": 0.477001478743,
+    "688981.SS": 0.530231765877,
+    "688126.SS": 0.523056934432,
+    "002475.SZ": 0.409991317962,
+    "300024.SZ": 0.511267273577,
+    "002230.SZ": 0.489455177195,
+    "600362.SS": 0.500697833456,
+    "601088.SS": 0.517323944042,
+    "688202.SS": 0.45542285019
+  },
+  "own_signals": {
+    "002371.SZ": 0.476884825503,
+    "688981.SS": 0.53757712652,
+    "688126.SS": 0.517745263951,
+    "002475.SZ": 0.43188947523,
+    "300024.SZ": 0.512554197283,
+    "002230.SZ": 0.489455177195,
+    "600362.SS": 0.499701601357,
+    "601088.SS": 0.517323944042,
+    "688202.SS": 0.477094767455
+  },
+  "evaluation": {
+    "n": 9,
+    "brier": 0.24335443949963137,
+    "own_brier": 0.24894355249414646,
+    "hit": 0.5555555555555556
+  },
+  "observations": {
+    "002371.SZ": {
+      "news": 12,
+      "positive": 3,
+      "negative": 1,
+      "net": null,
+      "ths_flow": null
+    },
+    "688981.SS": {
+      "news": 21,
+      "positive": 8,
+      "negative": 0,
+      "net": null,
+      "ths_flow": -1
+    },
+    "688126.SS": {
+      "news": 6,
+      "positive": 0,
+      "negative": 0,
+      "net": null,
+      "ths_flow": -1
+    },
+    "002475.SZ": {
+      "news": 5,
+      "positive": 1,
+      "negative": 0,
+      "net": null,
+      "ths_flow": null
+    },
+    "300024.SZ": {
+      "news": 40,
+      "positive": 2,
+      "negative": 0,
+      "net": null,
+      "ths_flow": null
+    },
+    "002230.SZ": {
+      "news": 15,
+      "positive": 0,
+      "negative": 0,
+      "net": null,
+      "ths_flow": null
+    },
+    "600362.SS": {
+      "news": null,
+      "positive": null,
+      "negative": null,
+      "net": null,
+      "ths_flow": null
+    },
+    "601088.SS": {
+      "news": 2,
+      "positive": 0,
+      "negative": 0,
+      "net": null,
+      "ths_flow": null
+    },
+    "688202.SS": {
+      "news": 4,
+      "positive": 0,
+      "negative": 0,
+      "net": null,
+      "ths_flow": 1
+    }
+  },
+  "auction_checked": [
+    "002230.SZ",
+    "002371.SZ",
+    "002475.SZ",
+    "300024.SZ",
+    "600362.SS",
+    "601088.SS",
+    "688126.SS",
+    "688202.SS",
+    "688981.SS",
+    "920593.BJ"
+  ],
+  "sensitivity": {
+    "day": "2026-12-29",
+    "code": "688981.SS",
+    "probability": 0.530231765877,
+    "most_sensitive": "688981.SS",
+    "alternatives": {
+      "688981.SS": 0.480128442126,
+      "002371.SZ": 0.53913614151,
+      "601088.SS": 0.521517168044
+    }
+  },
+  "changes": {
+    "002371.SZ": 0.006056935340071012,
+    "688981.SS": -0.011592918640640382,
+    "688126.SS": -0.02142860711026251,
+    "002475.SZ": 0.018415838399706175,
+    "300024.SZ": 0.005372267838302802,
+    "002230.SZ": -0.007920757889193553,
+    "600362.SS": -0.002821866759421421,
+    "601088.SS": -0.0030929798729549818,
+    "688202.SS": 0.03668560939465948
+  },
+  "week": {
+    "002371.SZ": 0.010545491026340503,
+    "688981.SS": -0.06251083307968075,
+    "688126.SS": -0.041958039367112954,
+    "002475.SZ": -0.024649379803683313,
+    "300024.SZ": -0.012066353291880882,
+    "002230.SZ": -0.03335168481767259,
+    "600362.SS": -0.009460422182985151,
+    "601088.SS": -0.0011621416240502613,
+    "688202.SS": 0.04527286418620169
+  },
+  "status": "",
+  "weekly": false,
+  "monday": "2026-12-28",
+  "details": "### 北交所独立模拟账户\n\n行情截至 2026-12-29。两只股票独立于沪深资金池。\n\n|样本股|最近交易日|本周累计|T+1 至 T+2 开盘上涨概率|\n|---|---:|---:|---:|\n|鼎智科技 920593|-1.94%|-6.27%|38.67%|\n|贝特瑞 920185|-1.95%|-0.19%|48.00%|\n\n今日无成交。下一次开盘无委托。\n\n持仓为空仓，权益 15,000.00 元，累计收益 +0.00%，最大回撤 0.00%，累计成本 0.00 元。\n\n从总资金中分配 15,000 元，每次新开仓最多使用本账户可用现金的 20%。成本含模拟税费及双边各 5 个基点滑点。按未复权价估算，分红送转和流动性会影响结果。\n\n### 沪港通南向 · 人民币模拟账户\n\n港股日线截至 2026-12-29。交易与交收按南向日历执行。\n\n| 公司 | 收盘（港元） | 当日 | 周至今 | 下个港股交易日日内上涨概率 |\n|---|---:|---:|---:|---:|\n| 腾讯控股 0700.HK | 348.20 | -1.02% | -2.95% | 51.73% |\n| 小米集团 1810.HK | 23.98 | +0.17% | -4.92% | 51.71% |\n\n今日无模拟成交。\n\n空仓。权益 35,000.00 元，可用 35,000.00 元，累计费用 0.00 元，待交收 0 笔。2026-12-30 候选 腾讯控股 一手，须先核验通道、额度和撮合证据。\n\n缺当日结算汇兑比率，不补记成交。缺当日结算汇兑比率。\n\n本金 35,000 元。印花税、交易费、两项征费、交收费分别计算，另估佣金与滑点。仅用有分笔证据的竞价限价盘模拟，卖款交收前不确认正收益。模型概率未扣成本。\n\n\n**港股通行情证据缺口**　开市竞价 0700.HK、1810.HK。收市参考价 0700.HK、1810.HK。缺少快照不推断为停牌。",
+  "open_checks": {
+    "002475.SZ": "日线开盘价越界，已用新浪收盘行情与两次腾讯竞价快照交叉核实。",
+    "300024.SZ": "日线开盘价越界，已用新浪收盘行情与两次腾讯竞价快照交叉核实。",
+    "002230.SZ": "日线开盘价越界，已用新浪收盘行情与两次腾讯竞价快照交叉核实。"
+  },
+  "intraday": {
+    "main": {
+      "events": [
+        {
+          "time": "09:15:25",
+          "stage": "submit",
+          "status": "模拟已申报",
+          "reason": "沿用上期信号 53.00%，超过 50% 门槛。",
+          "code": "601088.SS",
+          "side": "buy",
+          "qty": 100,
+          "limit": 52.76
+        },
+        {
+          "time": "09:28:25",
+          "stage": "open",
+          "status": "模拟已撮合",
+          "reason": "两次竞价记录一致，量价符合委托，待盘后对账。",
+          "code": "601088.SS",
+          "side": "buy",
+          "qty": 100,
+          "limit": 52.76
+        }
+      ],
+      "fills": [
+        {
+          "code": "601088.SS",
+          "side": "buy",
+          "qty": 100,
+          "price": 51.56,
+          "time": "09:28:25"
+        }
+      ],
+      "confirmed": 1,
+      "result": "盘中模拟成交与日终账本一致。"
+    },
+    "bj": {
+      "events": [
+        {
+          "time": "09:15:25",
+          "stage": "submit",
+          "status": "未申报",
+          "reason": "上期没有有效委托。",
+          "code": "",
+          "side": "",
+          "qty": 0,
+          "limit": null
+        },
+        {
+          "time": "09:28:25",
+          "stage": "open",
+          "status": "未撮合",
+          "reason": "上期没有有效委托。",
+          "code": "",
+          "side": "",
+          "qty": 0,
+          "limit": null
+        }
+      ],
+      "fills": [],
+      "confirmed": 0,
+      "result": "盘中未撮合。"
+    },
+    "hk": {
+      "events": [
+        {
+          "time": "09:10:25",
+          "stage": "pre",
+          "status": "已拟单",
+          "reason": "按买入限价、费用及参考卖出汇率估算冻结款，等待开市竞价。",
+          "code": "1810.HK",
+          "side": "buy",
+          "qty": 200,
+          "limit": 24.16
+        },
+        {
+          "time": "09:26:25",
+          "stage": "open",
+          "status": "未成交",
+          "reason": "缺有效竞价分笔或时间不符",
+          "code": "1810.HK",
+          "side": "buy",
+          "qty": 200,
+          "limit": 24.16
+        },
+        {
+          "time": "16:02:25",
+          "stage": "preclose",
+          "status": "无委托",
+          "reason": "原委托与撮合回执不符",
+          "code": "",
+          "side": "",
+          "qty": 0,
+          "limit": null
+        },
+        {
+          "time": "16:15:25",
+          "stage": "close",
+          "status": "无委托",
+          "reason": "原委托与撮合回执不符",
+          "code": "",
+          "side": "",
+          "qty": 0,
+          "limit": null
+        }
+      ],
+      "fills": [],
+      "confirmed": 0,
+      "result": "盘中未撮合。",
+      "opening": [
+        {
+          "code": "0700.HK",
+          "quote": "未记录",
+          "ticks": "未记录",
+          "connection": "连接中断",
+          "retries": null,
+          "verified": false,
+          "status": "无委托"
+        },
+        {
+          "code": "1810.HK",
+          "quote": "未记录",
+          "ticks": "未记录",
+          "connection": "连接中断",
+          "retries": null,
+          "verified": false,
+          "status": "未成交"
+        }
+      ]
+    }
+  },
+  "policy": {
+    "day": "2026-12-29",
+    "review": {
+      "沪深": {
+        "n": 0,
+        "mean_return": null,
+        "threshold": 0.5,
+        "reason": "近 20 个自然日确认 0 笔，样本不足 5 笔，新开仓需上涨概率高于 50%。"
+      },
+      "北交所": {
+        "n": 0,
+        "mean_return": null,
+        "threshold": 0.5,
+        "reason": "近 20 个自然日确认 0 笔，样本不足 5 笔，新开仓需上涨概率高于 50%。"
+      },
+      "港股通": {
+        "n": 0,
+        "mean_return": null,
+        "threshold": 0.5,
+        "reason": "近 20 个自然日确认 0 笔，样本不足 5 笔，新开仓需上涨概率高于 50%。"
+      }
+    },
+    "shock": false,
+    "fallen": 0,
+    "checked": [],
+    "events": [],
+    "observed_at": "2026-12-29T18:42:00.657765+08:00",
+    "actions": {
+      "hk": {
+        "day": "2026-12-29",
+        "code": "0700.HK",
+        "probability": 0.51732949,
+        "threshold": 0.5,
+        "n": 0,
+        "blocked": false,
+        "reason": ""
+      }
+    },
+    "trading_day": true
+  },
+  "quote_gaps": [
+    {
+      "stage": "open",
+      "code": "0700.HK",
+      "time": "09:26:00",
+      "reason": "报价连接中断"
+    },
+    {
+      "stage": "open",
+      "code": "1810.HK",
+      "time": "09:26:00",
+      "reason": "报价连接中断"
+    },
+    {
+      "stage": "preclose",
+      "code": "0700.HK",
+      "time": "16:02:00",
+      "reason": "无有效快照"
+    },
+    {
+      "stage": "preclose",
+      "code": "1810.HK",
+      "time": "16:02:00",
+      "reason": "无有效快照"
+    }
+  ],
+  "rag": {
+    "asof": "2026-12-29",
+    "count": 4207,
+    "hits": [
+      {
+        "id": "forecast:688981.SS:2024-11-11",
+        "kind": "forecast",
+        "code": "688981.SS",
+        "day": "2024-11-11",
+        "available": "2024-11-13",
+        "prob": 0.530228428817,
+        "up": 0,
+        "text": "历史预测 中芯国际 688981.SS，2024-11-11 信号，产业图上涨概率 53.023%。2024-11-12 至 2024-11-13 复权开盘价未上涨，仅为方向标签。",
+        "sources": [
+          "experiments/001/predictions.csv#L1809"
+        ]
+      },
+      {
+        "id": "forecast:688981.SS:2025-04-11",
+        "kind": "forecast",
+        "code": "688981.SS",
+        "day": "2025-04-11",
+        "available": "2025-04-15",
+        "prob": 0.530564339936,
+        "up": 0,
+        "text": "历史预测 中芯国际 688981.SS，2025-04-11 信号，产业图上涨概率 53.056%。2025-04-14 至 2025-04-15 复权开盘价未上涨，仅为方向标签。",
+        "sources": [
+          "experiments/001/predictions.csv#L2599"
+        ]
+      },
+      {
+        "id": "forecast:688981.SS:2024-01-11",
+        "kind": "forecast",
+        "code": "688981.SS",
+        "day": "2024-01-11",
+        "available": "2024-01-15",
+        "prob": 0.530635530306,
+        "up": 0,
+        "text": "历史预测 中芯国际 688981.SS，2024-01-11 信号，产业图上涨概率 53.064%。2024-01-12 至 2024-01-15 复权开盘价未上涨，仅为方向标签。",
+        "sources": [
+          "experiments/001/predictions.csv#L73"
+        ]
+      }
+    ],
+    "mode": "本机 Qwen3 · 约束选句",
+    "answer": "中芯国际，以 53.023% 为参照，在上下 2 个百分点内取到 3 条历史预测，其中 0 次相邻开盘上涨。[1][2][3] 相邻开盘的方向和整笔持仓扣费后的盈亏是两个指标。少量历史样本不能估算本期胜率。",
+    "focus": "以中芯国际（688981.SS）为参照。沪深产业图在 2026-12-29 的最高评分为 53.023%。",
+    "reference": "paper/2026-12-29.json"
+  },
+  "goal": {
+    "days": 62,
+    "elapsed": 2,
+    "minimum_equity": 112495.17,
+    "net_profit": -6.63,
+    "shortfall": 12501.8,
+    "annualized": null,
+    "met": null,
+    "status": "跟踪中"
+  },
+  "portfolio": {
+    "day": "2026-12-29",
+    "phase": "盘后账本",
+    "equity": 99993.37,
+    "available": 94836.37,
+    "held": 5157.0,
+    "pending_value": 0.0,
+    "deferred": 0.0,
+    "day_pnl": -6.63,
+    "net_pnl": -6.63,
+    "realized": 0.0,
+    "unrealized": -6.63,
+    "fees": 7.63,
+    "other_fee": 0.0,
+    "trade_count": 1,
+    "stale": true,
+    "trades": [
+      {
+        "day": "2026-12-29",
+        "market": "沪深",
+        "code": "601088.SS",
+        "name": "中国神华",
+        "side": "买入",
+        "qty": 100,
+        "currency": "CNY",
+        "price": 51.56,
+        "auction": "开盘竞价",
+        "limit": 52.76,
+        "fx": 1,
+        "gross": 5156.0,
+        "fees": 7.63,
+        "cash_flow": -5163.63,
+        "entry_day": "2026-12-29",
+        "basis": 5163.63,
+        "pnl": null,
+        "return_rate": null,
+        "weight": 0.0516363,
+        "due": null,
+        "signal_day": "2026-12-28",
+        "probability": 0.530018859565,
+        "reason": "2026-12-28 的产业图预测中，中国神华以 53.00% 居首，超过 50% 门槛。只把中国神华近三日涨跌幅换成训练均值，中国神华的预测变为 51.82%。这是模型敏感性检验，不代表因果关系。竞价量足，开盘价低于买入限价。",
+        "threshold": 0.5,
+        "brief": "上涨概率 53.00% 居首，超过 50% 门槛，开盘价低于限价。"
+      }
+    ],
+    "markets": [
+      {
+        "name": "沪深",
+        "capital": 50000,
+        "equity": 49993.37,
+        "weight": 0.49996684780200934,
+        "held": 5157.0,
+        "held_weight": 0.051573419317700764,
+        "available": 44836.37,
+        "pending_value": 0.0,
+        "deferred": 0.0,
+        "day_pnl": -6.63,
+        "net_pnl": -6.63,
+        "realized": 0.0,
+        "unrealized": -6.63,
+        "position": "中国神华 601088.SS · 100 股 · 含费成本 5,163.63 元 · 市值 5,157.00 元 · 占组合 5.16% · 浮盈亏 -6.63 元",
+        "fees": 7.63,
+        "other_fee": 0.0,
+        "trade_count": 1,
+        "stale": false,
+        "reason": "2026-12-28 的产业图预测中，中国神华以 53.00% 居首，超过 50% 门槛。只把中国神华近三日涨跌幅换成训练均值，中国神华的预测变为 51.82%。这是模型敏感性检验，不代表因果关系。竞价量足，开盘价低于买入限价。",
+        "plan": "拟卖出中国神华 601088.SS，100 股，限价 46.41 元。产业图中中芯国际上涨概率最高，为 53.02%，超过 50% 门槛。只把中芯国际近三日涨跌幅换成训练均值，中芯国际的预测变为 48.01%。这是模型敏感性检验，不代表因果关系。"
+      },
+      {
+        "name": "北交所",
+        "capital": 15000,
+        "equity": 15000,
+        "weight": 0.15000994565939724,
+        "held": 0,
+        "held_weight": 0.0,
+        "available": 15000,
+        "pending_value": 0.0,
+        "deferred": 0.0,
+        "day_pnl": 0.0,
+        "net_pnl": 0.0,
+        "realized": 0.0,
+        "unrealized": 0.0,
+        "position": "空仓",
+        "fees": 0.0,
+        "other_fee": 0.0,
+        "trade_count": 0,
+        "stale": false,
+        "reason": "上期无有效委托。历史条件频率中贝特瑞上涨概率最高，为 45.45%，未超过 50% 门槛。",
+        "plan": "无新委托。"
+      },
+      {
+        "name": "港股通",
+        "capital": 35000,
+        "equity": 35000.0,
+        "weight": 0.35002320653859353,
+        "held": 0,
+        "held_weight": 0.0,
+        "available": 35000.0,
+        "pending_value": 0.0,
+        "deferred": 0.0,
+        "day_pnl": 0.0,
+        "net_pnl": 0.0,
+        "realized": 0.0,
+        "unrealized": 0.0,
+        "position": "空仓",
+        "fees": 0.0,
+        "other_fee": 0.0,
+        "trade_count": 0,
+        "stale": true,
+        "reason": "未成交。缺有效竞价分笔或时间不符",
+        "plan": "2026-12-30 候选腾讯控股，上涨概率 51.73%，一手 100 股，须核验通道和可用资金。"
+      }
+    ]
+  }
+}
