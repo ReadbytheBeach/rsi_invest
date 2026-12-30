@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<title>投资元能力图谱 · RSI Invest</title>
+<title>投资元能力图谱 @@VERSION@@ · @@DAY@@ · RSI Invest</title>
 <style>
 :root{--ink:#142f36;--quiet:#526873;--hair:#d9e1df;--green:#066b55;--paper:#f3f6f5;--soft:#e8efec}
 *{box-sizing:border-box}
@@ -36,6 +36,9 @@ select{appearance:none;-webkit-appearance:none;padding:0 32px 0 36px;line-height
 .tool{padding:0 13px}.tool:hover,.datebox:hover{background:#f2f7f5}
 .intro{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:29px 0 22px}
 h1{font-size:clamp(25px,2.3vw,34px);letter-spacing:.035em;font-weight:720}
+h1{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px}
+#version{color:var(--green);font-size:15px;background:#ddf1e9;border:1px solid #c5e4d9;padding:3px 9px;border-radius:7px;letter-spacing:0}
+#editionDay{color:var(--quiet);font-size:14px;font-weight:550;letter-spacing:0}
 .intro p{font-size:14px;color:var(--quiet);margin-top:6px}
 .filters{display:flex;flex-wrap:wrap;gap:5px;background:#e5ebe9;border:1px solid #e0e7e4;padding:4px;border-radius:11px}
 .filters button{padding:6px 11px;font-size:13px;font-weight:550;white-space:nowrap;border-radius:7px;gap:6px}
@@ -95,7 +98,7 @@ h1{font-size:clamp(25px,2.3vw,34px);letter-spacing:.035em;font-weight:720}
 .foot{font-size:12px;color:var(--quiet);padding:18px 2px 26px;flex-wrap:wrap}
 .foot a:hover{text-decoration:underline}
 #log{padding:5px 25px}
-.entry{display:grid;grid-template-columns:135px 1fr;gap:12px;padding:20px 0}
+.entry{display:grid;grid-template-columns:165px 1fr;gap:12px;padding:20px 0}
 .entry+.entry{border-top:1px solid var(--hair)}
 .entry time{font-size:14px;font-weight:660;color:var(--green)}
 .entry p{margin-bottom:12px;font-size:16px;font-weight:580}
@@ -116,6 +119,7 @@ h1{font-size:clamp(25px,2.3vw,34px);letter-spacing:.035em;font-weight:720}
 @media(max-width:690px){
 .wrap{padding:0 15px}.line{gap:0 8px;flex-wrap:wrap;padding-top:12px}.logo{font-size:13px;letter-spacing:.06em;gap:7px}.logo svg{width:27px;height:27px}
 nav{height:43px;order:3;width:100%;margin:2px 0 0;gap:26px}.tool span{display:none}.tool{padding:0;width:32px}.row{gap:6px}.tool,.datebox{height:32px}select{padding:0 22px 0 29px;font-size:12px;line-height:30px}.datebox svg{left:7px;width:15px}.datebox svg:last-child{right:5px}
+h1{gap:6px}#version{font-size:13px;padding:2px 6px}#editionDay{font-size:12px}
 .intro{padding:18px 0 13px;gap:12px}.intro p{font-size:12px;margin-top:5px}
 .filters{width:100%;padding:3px;gap:1px;justify-content:space-between}.filters button{padding:6px 4px;gap:4px;font-size:12px;flex:1 1 auto}.filters b{font-size:12px}.dot{width:6px;height:6px}
 .card{border-radius:13px}.maphead{padding:14px 14px 0;font-size:13px}.maphead span:last-child{font-size:11px}
@@ -127,7 +131,7 @@ nav{height:43px;order:3;width:100%;margin:2px 0 0;gap:26px}.tool span{display:no
 .sources{gap:8px 12px}.entry{display:block;padding:15px 0}.entry time{font-size:13px}.entry p{margin-top:4px;font-size:14px}#log{padding:4px 16px}
 .foot{font-size:11px;gap:5px}.changes button{padding:5px 8px;gap:4px}
 }
-@media(max-width:370px){.node{gap:4px;font-size:11px;padding:3px}.node b{min-width:18px;font-size:10px}.filters .dot{display:none}.hub strong{font-size:24px}.node{width:72%}.wrap{padding:0 10px}}
+@media(max-width:370px){h1{font-size:21px}.node{gap:4px;font-size:11px;padding:3px}.node b{min-width:18px;font-size:10px}.filters .dot{display:none}.hub strong{font-size:24px}.node{width:72%}.wrap{padding:0 10px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 @page{size:A4 landscape;margin:10mm}
 @media print{
@@ -152,7 +156,7 @@ RSI INVEST
 </div>
 </header>
 <main class="wrap">
-<div class="intro"><div><h1>投资元能力图谱</h1><p id="subtitle"></p></div><div class="filters" id="filters" role="group" aria-label="按进展查看"></div></div>
+<div class="intro"><div><h1>投资元能力图谱 <span id="version">@@VERSION@@</span> <time id="editionDay">@@DAY@@</time></h1><p id="subtitle"></p></div><div class="filters" id="filters" role="group" aria-label="按进展查看"></div></div>
 <section id="overview">
 <div class="layout">
 <section class="map card" aria-label="投资元能力总图">
@@ -217,9 +221,10 @@ document.querySelectorAll("[data-icon]").forEach(node=>node.replaceWith(icon(nod
 const events=JSON.parse($("events").textContent);
 const days=[...new Set(events.map(e=>e.day))].reverse();
 for(const d of days)$("days").add(new Option(d,d));
-const snapshots=new Map(), entries=[];
+const versions="@@VERSIONS@@".split(",");
+const entries=[];
 let state={};
-for(const e of events){
+for(const [index,e] of events.entries()){
   const changes=[];
   for(const update of e.items){
     const old=state[update.id];
@@ -228,22 +233,26 @@ for(const e of events){
     const change=!old?"新增":old.status!==item.status?labels[old.status]+" → "+labels[item.status]:Object.keys(update).length===1?"领悟":"调整";
     changes.push({item,change});
   }
-  snapshots.set(e.day,Object.values(state).sort((x,y)=>Number(x.id)-Number(y.id)));
-  entries.push({day:e.day, note:e.note,changes});
+  const snapshot=Object.values(state).sort((x,y)=>Number(x.id)-Number(y.id));
+  entries.push({day:e.day,version:versions[index],index,note:e.note,changes,snapshot});
 }
-let day=days[0], filter="all", selected, mode="map", items, active;
+const latestOn=d=>entries.slice().reverse().find(e=>e.day===d);
+let current=entries.at(-1), filter="all", selected, mode="map", items, active;
 const board=$("board"), nodes=$("nodes"), wires=$("lines");
 function locate(){
-  const [d,id]=location.hash.slice(1).split("/");
-  day=days.includes(d)?d:days[0];
+  const [d,id,v]=location.hash.slice(1).split("/");
+  current=entries.find(e=>e.day===d&&e.version===v)||latestOn(d)||entries.at(-1);
   selected=id;filter="all";mode=id==="log"?"log":"map";
   render();
 }
 function remember(){
-  try{history.replaceState(null,"","#"+day+"/"+(mode==="log"?"log":selected))}catch(e){}
+  try{history.replaceState(null,"","#"+current.day+"/"+(mode==="log"?"log":selected)+"/"+current.version)}catch(e){}
 }
 function render(){
-  items=snapshots.get(day);
+  const {day,version}=current;
+  items=current.snapshot;
+  $("version").textContent=version;
+  $("editionDay").textContent=day;
   active=items.filter(x=>filter==="all"||x.status===filter);
   if(!active.length){filter="all";active=items}
   if(!active.some(x=>x.id===selected))selected=active[0].id;
@@ -253,12 +262,11 @@ function render(){
   $("filters").hidden=mode!=="map";
   $("showmap").setAttribute("aria-pressed",mode==="map");
   $("showlog").setAttribute("aria-pressed",mode==="log");
-  $("subtitle").textContent=mode==="map"?"从证据核验到行动节奏，追踪每项判断的依据与边界。":"截至 "+day+" 的变更，选择条目回到当天总图。";
-  document.title="投资元能力图谱 · "+day+" · RSI Invest";
+  $("subtitle").textContent=mode==="map"?"从证据核验到行动节奏，追踪每项判断的依据与边界。":"选择一项变更，回到当时的总图。";
+  document.title="投资元能力图谱 "+version+" · "+day+" · RSI Invest";
   if(mode==="log"){drawLog();remember();return}
-  const updates=events.filter(e=>e.day===day);
-  $("note").textContent=updates.at(-1).note;
-  $("daytitle").textContent=day===days.at(-1)&&updates.length===1?"首次建档":"当日更新 · "+updates.length;
+  $("note").textContent=current.note;
+  $("daytitle").textContent=current.index===0?"首次建档":"本版更新";
   $("total").textContent=active.length;
   $("totaltext").textContent=filter==="all"?"项元能力":labels[filter];
   $("viewlabel").textContent=filter==="all"?"能力分布":labels[filter]+" · "+active.length+" 项";
@@ -350,15 +358,15 @@ function draw(){
 }
 function drawLog(){
   $("log").replaceChildren();
-  for(const row of entries.slice().reverse().filter(e=>e.day<=day)){
+  for(const row of entries.slice().reverse().filter(e=>e.day<=current.day)){
     const article=el("article","entry"),text=el("div"),changes=el("div","changes");
     for(const {item,change} of row.changes){
       const b=el("button",item.status);
       b.append(el("b","",item.id),item.title,el("small","",change));
-      b.onclick=()=>{day=row.day;filter="all";mode="map";selected=item.id;render();$("ability"+selected).focus()};
+      b.onclick=()=>{current=row;filter="all";mode="map";selected=item.id;render();$("ability"+selected).focus()};
       changes.append(b);
     }
-    text.append(el("p","",row.note),changes);article.append(el("time","",row.day),text);$("log").append(article);
+    text.append(el("p","",row.note),changes);article.append(el("time","",row.day+" · "+row.version),text);$("log").append(article);
   }
 }
 function step(dir){
@@ -372,12 +380,12 @@ nodes.onkeydown=e=>{
 };
 $("showmap").onclick=()=>{mode="map";render()};
 $("toLog").onclick=$("showlog").onclick=()=>{mode="log";render();window.scrollTo(0,0)};
-$("days").onchange=e=>{day=e.target.value;filter="all";render()};
+$("days").onchange=e=>{current=latestOn(e.target.value);filter="all";render()};
 let saved=null;
 function preparePrint(){
   if(!saved)saved={mode,filter,selected};
   mode="map";filter="all";render();
-  $("hint").textContent=day+"  ·  "+keys.map(k=>labels[k]+" "+items.filter(x=>x.status===k).length).join("    ");
+  $("hint").textContent=keys.map(k=>labels[k]+" "+items.filter(x=>x.status===k).length).join("    ");
   $("subtitle").textContent=$("hint").textContent;draw();
 }
 window.addEventListener("beforeprint",preparePrint);

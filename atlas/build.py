@@ -113,6 +113,23 @@ def archived(path):
     return json.loads(data[1])
 
 
+def versions(events):
+    """有变化的日期递增主版本，当天追加记录递增修订号。"""
+    result = []
+    day, edition, revision = None, 0, 0
+    for event in events:
+        if day != event["day"]:
+            day, edition, revision = event["day"], edition + 1, 0
+        else:
+            revision += 1
+        result.append(f"v{edition}.{revision}")
+    return result
+
+
+def snapshot(day, version):
+    return f"投资元能力图谱-{day}-{version}.html"
+
+
 def build(folder, events, now, check=False):
     validate(events, now)
     template = (folder / TEMPLATE).read_text()
@@ -125,12 +142,27 @@ def build(folder, events, now, check=False):
             all(r["day"] == now.isoformat() for r in events[len(previous) :]),
             "新变更请使用北京时间当天日期",
         )
+    tags = versions(events)
     pages = {}
+    rename = None
+    if previous and len(previous) < len(events) and previous[-1]["day"] == events[-1]["day"]:
+        day = previous[-1]["day"]
+        prior = folder / snapshot(day, tags[len(previous) - 1])
+        target = folder / snapshot(day, tags[-1])
+        if prior.exists():
+            require(
+                not prior.is_symlink()
+                and prior.read_bytes() == latest.read_bytes()
+                and not target.exists()
+                and not target.is_symlink(),
+                "同日旧版或目标文件有额外修改，保留原件",
+            )
+            rename = prior, target
     for i, event in enumerate(events, 1):
         day = event["day"]
         if i < len(events) and events[i]["day"] == day:
             continue
-        path = folder / (day + ".html")
+        path = folder / snapshot(day, tags[i - 1])
         group = events[:i]
         old = archived(path)
         if old:
@@ -140,9 +172,16 @@ def build(folder, events, now, check=False):
                 if i == len(events):
                     pages[latest] = path.read_text()
                 continue
-        pages[path] = template.replace(MARK, encode(group))
+        pages[path] = (
+            template.replace("@@VERSION@@", tags[i - 1])
+            .replace("@@DAY@@", day)
+            .replace("@@VERSIONS@@", ",".join(tags[:i]))
+            .replace(MARK, encode(group))
+        )
         if i == len(events):
             pages[latest] = pages[path]
+    if rename and not check:
+        rename[0].rename(rename[1])
     for path, text in pages.items():
         if check:
             require(path.exists() and path.read_text() == text, f"{path.name} 需要生成")
@@ -162,6 +201,7 @@ def stage(events, now):
             git("show", ":atlas/" + name) == (ROOT / name).read_text(),
             "请先完整暂存总图的输入和程序",
         )
+    old = []
     if "events.json" in git("ls-tree", "--name-only", "HEAD", "--", SOURCE).splitlines():
         old = json.loads(git("show", "HEAD:atlas/" + SOURCE))
         require(old == events[: len(old)], "变更记录只可追加")
@@ -170,7 +210,13 @@ def stage(events, now):
             "新变更请使用北京时间当天日期",
         )
     pages = build(ROOT, events, now)
-    git("add", "--", *(p.name for p in pages))
+    names = [p.name for p in pages]
+    if old and len(old) < len(events) and old[-1]["day"] == events[-1]["day"]:
+        prior = snapshot(old[-1]["day"], versions(old)[-1])
+        if git("ls-files", "--", prior):
+            require(not (ROOT / prior).exists(), "上次的同日版本仍存在，请核对归档")
+            names.append(prior)
+    git("add", "--", *names)
 
 
 def main():
@@ -197,7 +243,9 @@ def main():
         build(ROOT, events, now, args.check)
         if args.note is not None:
             write(source, json.dumps(events, ensure_ascii=False, indent=2) + "\n")
-    print("投资元能力图谱", events[-1]["day"], "·", len(events), "条记录")
+    print(
+        "投资元能力图谱", versions(events)[-1], "·", events[-1]["day"], "·", len(events), "条记录"
+    )
 
 
 if __name__ == "__main__":
