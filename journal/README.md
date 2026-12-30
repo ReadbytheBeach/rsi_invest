@@ -53,6 +53,7 @@
 | 2026-12-30 | [今日买卖的理由](#今日买卖的理由) | 为什么卖神华、选腾讯，没买中芯？ | 沪深排名变化触发卖出，港股通独立选出腾讯。19 点复核只确认了中国神华的卖出，腾讯因缺结算汇兑比率未入账。 |
 | 2026-12-30 | [交易、持有与空仓的元能力](#交易持有与空仓的元能力) | 怎样判断什么时候值得行动，什么时候应该耐心等待？ | 用同一批信号分别检验延长持有、提高买入门槛。续持减少了费用，但换一组股票或换一年，结果可能反转。保留现行模拟策略。 |
 | 2026-12-30 | [跨越牛熊转换的十六年](#跨越牛熊转换的十六年) | 多看几轮牛熊转换，何时该持有或空仓的判断会怎样变化？ | 2010 至 2025 年连续回放。续持与等待合用时前八年累计 +38.08%，后八年 +0.28%。转向幅度和观察期限都会改变比较结果。 |
+| 2026-12-30 | [黑天鹅与无法卖出的风险](#黑天鹅与无法卖出的风险) | 遇到无法预知的极端冲击，卖单也无法成交，账户能承受多少损失？ | 用合成行情测试连续三天无法卖出。事前仓位决定损失规模，事后暂停新买不能消除旧仓损失。 |
 
 <!-- 交流摘要追加位置。新行紧接上一条记录，保留表格与本标记之间的空行。 -->
 
@@ -1214,5 +1215,110 @@ flowchart TD
 在项目根目录用含 NumPy 的 Python 3.10 以上环境运行 `python3 -B experiments/001/cycles.py --data-dir .cache/cycles --fetch`。复跑已有缓存时去掉 `--fetch`。程序核对 89 个历史数据切片的汇总摘要，行情原件留在本机。汇总文件中年度收益、分段收益和回撤以小数表示，窗口均值以百分数表示，收益差以百分点表示。
 
 **本次仅增加历史对照。** 需要在后续未参与选择的数据上继续检验，已封存的委托、今日成交和后台模拟规则保持不变。
+
+### 黑天鹅与无法卖出的风险
+
+即使十六年的回放没有遇到某种冲击，这种冲击依然可能发生。先假设预警完全失效，检查账户在无法退出时会损失多少。以下均为**独立的合成压力测试**，没有给事件分配概率，也没有写入模拟盘的历史盈亏。
+
+**已有防线的边界**　[盘后风控](../experiments/001/decisions.py)在沪深九只样本中至少六只跌幅达到 3% 时暂停三市场新开仓，也会因风险公告或公告核验不足暂缓买入相关境内股票。这些检查不强制卖掉原持仓。[开盘委托](../experiments/001/intraday.py)沿用上次封存计划，之后才发生的冲击可能来不及拦截。
+
+```mermaid
+flowchart TD
+    A["突发事件，预警没有生效"] --> B["已有持仓，甚至已经安排卖出"]
+    A --> C["开盘已经买入，随后价格急跌"]
+    B --> D["模拟开盘价在跌停边界，不确认卖出"]
+    C --> E["当日没有卖出机会，后续仍可能无法成交"]
+    D --> F["每天按收盘价计损，继续承担敞口"]
+    E --> F
+    F --> G["重新具备成交条件时才计算退出净额"]
+    G --> H["用可承受损失反推事前仓位，再检验更严重情景"]
+```
+
+**情景一，冲击发生前已经持股。** 假设总权益 10 万元，沪深分配 5 万元，压力发生前已有一只每股估值 10 元的股票，其余资产价值不变。即使第一天前已安排退出，连续三个交易日都以模拟下限价开盘和收盘，卖单未能成交。第四天假设开盘价与第三天收盘价相同且恢复成交。下表为相对冲击前的账户损失，包含卖出费用和模拟滑点。原持仓先前的买入成本已反映在期初权益。
+
+| 事前持仓市值 | 占总权益 | 每日下跌 10% | 每日下跌 20% |
+|---|---:|---:|---:|
+| 4,000 元 | 4% | 1,091.95 元 | 1,959.06 元 |
+| 5,000 元 | 5% | 1,363.68 元 | 2,447.59 元 |
+| 10,000 元 | 10% | 2,722.37 元 | 4,890.17 元 |
+
+以 20% 情景为例，股价从 10 元降至 8 元、6.40 元、5.12 元，累计跌幅 48.8%。如果仅为研究假设单次损失预算 2,000 元，表中 4,000 元的仓位符合这个特定情景，5,000 元已超出。若第四天继续下跌、出现其他持仓同时亏损或长期无法成交，损失还会改变。2,000 元和 4% 都未设为账户参数。
+
+**买完才发生的冲击**　另从空仓按现行预算模拟以 10 元买入 900 股，当天收盘跌至下限，之后两个交易日都没卖掉。第四天按上面假设退出，两个情景分别损失 2,460.22 元、4,411.24 元，均已扣双边成本。触及边界不确认成交是本项目的[模拟撮合假设](../experiments/001/ledger.py)。缺失报价与已知跌停价要分开，估值未更新时不能认定风险为零。
+
+**复核**　下方脚本只在内存中生成行情，证券代码只用来选择模拟参数。用仓库和后台镜像的程序分别运行，8 条路径逐笔一致。将脚本保存为 `shock.py`，在仓库根目录执行 `PYTHONPATH=experiments/001 python3 -B shock.py`，可查看每条路径的卖出尝试、成交状态、成本和账户损失。
+
+```python
+"""仅在内存构造模拟行情。脚本不接入行情、调度或实际账本。"""
+
+from datetime import datetime
+from decimal import Decimal
+import json
+import intraday
+import ledger
+
+dates = ["2027-01-04", "2027-01-05", "2027-01-06", "2027-01-07", "2027-01-08"]
+
+
+def scenario(pct, qty, fresh=False, days=3):
+    s = next(k for k, v in ledger.LIMITS.items() if v == pct)
+    prev = 10.0
+    acc = ledger.initial(50000)
+    if fresh:
+        acc = ledger.step(acc, dates[0], {s: dict(close=prev)}, {s: 0.55})
+        acc["entry_rule"] = dict(
+            day=dates[0], code=s, threshold=0.50, probability=0.55, blocked=False
+        )
+        assert acc["order"]["qty"] == qty
+    else:
+        acc.update(
+            day=dates[0],
+            cash=50000 - prev * qty,
+            position=dict(day="2026-12-31", code=s, qty=qty, mark=prev, price=prev),
+        )
+        acc["order"] = ledger.prepare(acc, {s: dict(close=prev)})
+    out = []
+    for i, day in enumerate(dates[1 : days + 2], 1):
+        low, high = ledger.bands(prev, pct)
+        close = low if i <= days else prev
+        op = prev if fresh and i == 1 else close
+        q = dict(day=day, prev_close=prev, open=op, volume=100000, lower=low, upper=high)
+        sent = intraday.submit(acc, "main", datetime.fromisoformat(day + "T09:15:25+08:00"))
+        assert sent["accepted"]
+        result = intraday.match(
+            acc, "main", datetime.fromisoformat(day + "T09:28:25+08:00"), sent, {s: q}
+        )
+        acc = ledger.step(acc, day, {s: dict(q, auction=q, close=close)}, {})
+        assert result["fills"] == acc["trades"]
+        assert bool(acc["trades"]) == ((fresh and i == 1) or i > days)
+        assert bool(acc["position"]) == (i <= days)
+        out.append(
+            dict(
+                day=i,
+                order=sent["side"],
+                filled=bool(acc["trades"]),
+                close=close,
+                fees=acc["total_fees"],
+                loss=round(50000 - acc["equity"], 2),
+            )
+        )
+        prev = close
+    loss = (Decimal("10") - Decimal(str(out[-1]["close"]))) * qty
+    assert loss + Decimal(str(out[-1]["fees"])) == Decimal(str(out[-1]["loss"]))
+    return dict(drop=pct, qty=qty, new_buy=fresh, blocked_days=days - int(fresh), path=out)
+
+
+if __name__ == "__main__":
+    rows = [scenario(p, n, n == 900) for p in (10, 20) for n in (400, 500, 1000, 900)]
+    assert [r["path"][2]["loss"] for r in rows if not r["new_buy"]] == [
+        1084,
+        1355,
+        2710,
+        1952,
+        2440,
+        4880,
+    ]
+    print(json.dumps(rows, indent=2))
+```
 
 </details>
