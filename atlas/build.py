@@ -145,24 +145,31 @@ def build(folder, events, now, check=False):
     tags = versions(events)
     pages = {}
     rename = None
-    if previous and len(previous) < len(events) and previous[-1]["day"] == events[-1]["day"]:
+    # 根目录只放当前版本。换日时把前一日的原文件归档，同日只改修订号。
+    current = folder.parent / snapshot(events[-1]["day"], tags[-1])
+    if previous and len(previous) < len(events):
         day = previous[-1]["day"]
-        prior = folder / snapshot(day, tags[len(previous) - 1])
-        target = folder / snapshot(day, tags[-1])
-        if prior.exists():
-            require(
-                not prior.is_symlink()
-                and prior.read_bytes() == latest.read_bytes()
-                and not target.exists()
-                and not target.is_symlink(),
-                "同日旧版或目标文件有额外修改，保留原件",
-            )
-            rename = prior, target
+        prior = folder.parent / snapshot(day, tags[len(previous) - 1])
+        target = current if day == events[-1]["day"] else folder / prior.name
+        require(
+            prior.is_file()
+            and not prior.is_symlink()
+            and prior.read_bytes() == latest.read_bytes()
+            and not target.exists()
+            and not target.is_symlink()
+            and not current.exists()
+            and not current.is_symlink(),
+            "旧版缺失或图谱文件有额外修改，保留原件",
+        )
+        rename = prior, target
     for i, event in enumerate(events, 1):
         day = event["day"]
         if i < len(events) and events[i]["day"] == day:
             continue
-        path = folder / snapshot(day, tags[i - 1])
+        path = current if i == len(events) else folder / snapshot(day, tags[i - 1])
+        if rename and path == rename[1] and path != current:
+            pages[path] = rename[0].read_text()
+            continue
         group = events[:i]
         old = archived(path)
         if old:
@@ -210,12 +217,20 @@ def stage(events, now):
             "新变更请使用北京时间当天日期",
         )
     pages = build(ROOT, events, now)
-    names = [p.name for p in pages]
-    if old and len(old) < len(events) and old[-1]["day"] == events[-1]["day"]:
-        prior = snapshot(old[-1]["day"], versions(old)[-1])
-        if git("ls-files", "--", prior):
-            require(not (ROOT / prior).exists(), "上次的同日版本仍存在，请核对归档")
-            names.append(prior)
+    names = {os.path.relpath(p, ROOT) for p in pages}
+    if old and len(old) < len(events):
+        day = old[-1]["day"]
+        prior = snapshot(day, versions(old)[-1])
+        if git("ls-files", "--", "../" + prior):
+            require(not (ROOT.parent / prior).exists(), "上次的根目录版本仍存在，请核对归档")
+            names.add("../" + prior)
+        if day != events[-1]["day"]:
+            # 常规命令可能已在提交前移动了文件。归档必须与上次发布的图完全一致。
+            require(
+                (ROOT / prior).read_text() == git("show", "HEAD:" + prior),
+                "归档与此前的根目录版本不一致",
+            )
+            names.add(prior)
     git("add", "--", *names)
 
 

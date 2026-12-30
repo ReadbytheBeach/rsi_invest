@@ -51,12 +51,12 @@ class AtlasTests(unittest.TestCase):
     def test_same_day_merge_then_change_status_and_template(self):
         log = [self.first]
         build.build(self.folder, log, DAY)
-        initial = self.folder / f"投资元能力图谱-{DAY}-v1.0.html"
+        initial = self.repo / f"投资元能力图谱-{DAY}-v1.0.html"
         self.assertIn(f"初版 v1.0 · {DAY}", initial.read_text())
         log.append(event(DAY, dict(id="01", status="tested"), item("02")))
         build.build(self.folder, log, DAY)
         self.assertFalse(initial.exists())
-        first = self.folder / f"投资元能力图谱-{DAY}-v1.1.html"
+        first = self.repo / f"投资元能力图谱-{DAY}-v1.1.html"
         self.assertIn(f"初版 v1.1 · {DAY}", first.read_text())
         old = first.read_bytes()
         self.assertEqual(build.archived(first), log)
@@ -65,15 +65,15 @@ class AtlasTests(unittest.TestCase):
         self.template.write_text(TEMPLATE.replace("初版", "新版"))
         log.append(event(later, dict(id="01", status="live", evidence="完成复核。")))
         build.build(self.folder, log, later)
-        self.assertEqual(first.read_bytes(), old)
+        self.assertFalse(first.exists())
+        self.assertEqual((self.folder / first.name).read_bytes(), old)
         self.assertEqual(
             {p.name for p in self.folder.glob("*.html")},
-            {first.name, f"投资元能力图谱-{later}-v2.0.html", "index.html", "template.html"},
+            {first.name, "index.html", "template.html"},
         )
-        self.assertEqual(
-            self.latest.read_bytes(),
-            (self.folder / f"投资元能力图谱-{later}-v2.0.html").read_bytes(),
-        )
+        current = self.repo / f"投资元能力图谱-{later}-v2.0.html"
+        self.assertEqual(list(self.repo.glob("*.html")), [current])
+        self.assertEqual(self.latest.read_bytes(), current.read_bytes())
         self.assertIn(f"新版 v2.0 · {later}", self.latest.read_text())
         self.assertEqual(build.archived(self.latest), log)
         state = build.validate(log, later)
@@ -83,8 +83,8 @@ class AtlasTests(unittest.TestCase):
     def test_same_day_rename_preserves_unrelated_edits(self):
         log = [self.first]
         build.build(self.folder, log, DAY)
-        prior = self.folder / f"投资元能力图谱-{DAY}-v1.0.html"
-        target = self.folder / f"投资元能力图谱-{DAY}-v1.1.html"
+        prior = self.repo / f"投资元能力图谱-{DAY}-v1.0.html"
+        target = self.repo / f"投资元能力图谱-{DAY}-v1.1.html"
         log.append(event(DAY, dict(id="01"), note="第二条"))
         with self.assertRaises(ValueError):
             build.build(self.folder, log, DAY, check=True)
@@ -102,7 +102,7 @@ class AtlasTests(unittest.TestCase):
         log = [self.first]
         build.build(self.folder, log, DAY)
         days = (DAY, DAY + timedelta(days=1))
-        pages = [self.latest, self.folder / f"投资元能力图谱-{DAY}-v1.0.html"]
+        pages = [self.latest, self.repo / f"投资元能力图谱-{DAY}-v1.0.html"]
         for p in pages:
             os.utime(p, (1000, 1000))
         for d in days:
@@ -118,7 +118,7 @@ class AtlasTests(unittest.TestCase):
         now = DAY + timedelta(days=2)
         log = [self.first, event(DAY, dict(id="01", status="tested"))]
         build.build(self.folder, log, DAY)
-        before = {p.name: p.read_bytes() for p in self.folder.iterdir()}
+        before = {p: p.read_bytes() for p in self.repo.rglob("*.html")}
         for bad in (
             [dict(self.first, note="覆盖原结论"), log[1]],
             log[:-1],
@@ -133,7 +133,7 @@ class AtlasTests(unittest.TestCase):
         ):
             with self.subTest(log=bad), self.assertRaises(ValueError):
                 build.build(self.folder, bad, now)
-        self.assertEqual({p.name: p.read_bytes() for p in self.folder.iterdir()}, before)
+        self.assertEqual({p: p.read_bytes() for p in self.repo.rglob("*.html")}, before)
 
     def test_embedded_text_cannot_close_the_data_element(self):
         log = [event(DAY, item(), note="文本含 </script> 结束标记")]
@@ -204,6 +204,9 @@ class AtlasTests(unittest.TestCase):
         git("add", "atlas/build.py", "atlas/template.html", "atlas/events.json")
         git("commit", "-m", "first")
         first = git("rev-parse", "HEAD")
+        prior = f"投资元能力图谱-{log[0]['day']}-v1.0.html"
+        original_blob = git("rev-parse", f"HEAD:{prior}")
+        current = f"投资元能力图谱-{today}-v2.0.html"
         self.source.write_text(json.dumps(log + [event(today - timedelta(days=1), item("02"))]))
         git("add", "atlas/events.json")
         git("commit", "-m", "backdate", succeeds=False)
@@ -218,11 +221,12 @@ class AtlasTests(unittest.TestCase):
         git("commit", "-m", "append")
         self.assertEqual(git("rev-parse", "HEAD^"), first)
         self.assertEqual(
-            set(git("diff", "--name-only", "HEAD^", "HEAD").splitlines()),
-            {"atlas/events.json", "atlas/index.html", f"atlas/投资元能力图谱-{today}-v2.0.html"},
+            set(git("diff", "--no-renames", "--name-only", "HEAD^", "HEAD").splitlines()),
+            {"atlas/events.json", "atlas/index.html", prior, f"atlas/{prior}", current},
         )
+        self.assertEqual(git("rev-parse", f"HEAD:atlas/{prior}"), original_blob)
         self.assertEqual(
-            git("show", f"HEAD:atlas/投资元能力图谱-{today}-v2.0.html"),
+            git("show", f"HEAD:{current}"),
             git("show", "HEAD:atlas/index.html"),
         )
         self.assertEqual(build.archived(self.latest), log)
@@ -230,11 +234,17 @@ class AtlasTests(unittest.TestCase):
         self.source.write_text(json.dumps(log))
         git("add", "atlas/events.json")
         git("commit", "-m", "same day revision")
-        files = git("ls-tree", "--name-only", "-r", "HEAD", "atlas").splitlines()
+        revised = f"投资元能力图谱-{today}-v2.1.html"
+        files = git("ls-tree", "--name-only", "-r", "HEAD").splitlines()
         self.assertEqual(
-            [path for path in files if str(today) in path],
-            [f"atlas/投资元能力图谱-{today}-v2.1.html"],
+            {path for path in files if "投资元能力图谱-" in path}, {f"atlas/{prior}", revised}
         )
+        self.assertEqual(
+            set(git("diff", "--no-renames", "--name-only", "HEAD^", "HEAD").splitlines()),
+            {"atlas/events.json", "atlas/index.html", current, revised},
+        )
+        self.assertEqual(git("rev-parse", f"HEAD:atlas/{prior}"), original_blob)
+        self.assertEqual(git("show", f"HEAD:{revised}"), git("show", "HEAD:atlas/index.html"))
         self.assertEqual(git("status", "--porcelain"), "")
 
     def test_version_sequence(self):
