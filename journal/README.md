@@ -51,6 +51,7 @@
 | 2026-12-30 | [中国神华的净利润](#中国神华的净利润) | 6.14 元是否已扣买卖手续费？ | 已扣两边的佣金、过户费、印花税及模拟滑点。 |
 | 2026-12-30 | [模拟滑点如何估算](#模拟滑点如何估算) | 5.17 元代表什么？ | 模型在买卖两侧各按成交额的 0.05% 估算成交偏差，逐笔取到分，已包含在本次净收益中。 |
 | 2026-12-30 | [今日买卖的理由](#今日买卖的理由) | 为什么卖神华、选腾讯，没买中芯？ | 沪深排名变化触发卖出，港股通独立选出腾讯。19 点复核只确认了中国神华的卖出，腾讯因缺结算汇兑比率未入账。 |
+| 2026-12-30 | [交易、持有与空仓的元能力](#交易持有与空仓的元能力) | 怎样判断什么时候值得行动，什么时候应该耐心等待？ | 用同一批信号分别检验延长持有、提高买入门槛。续持减少了费用，但换一组股票或换一年，结果可能反转。保留现行模拟策略。 |
 
 <!-- 交流摘要追加位置。新行紧接上一条记录，保留表格与本标记之间的空行。 -->
 
@@ -1054,5 +1055,104 @@ flowchart TD
 ```
 
 [昨日计划及模型检验](../reports/2026-12-29.md) · [当日回执与账本](../paper/2026-12-30.json) · [日终报告](../reports/2026-12-30.md) · [沪深委托规则](../experiments/001/ledger.py) · [港股预测方法](../experiments/001/hk.py)
+
+### 交易持有与空仓的元能力
+
+**每次决定前，先写下维持现状会怎样。** 空仓时，买入要和继续留现金比。已有持仓时，卖出要和继续持有比。两种选择都从同一时点、同一笔资金出发，使用事先确定的期限，比较扣除新增成本后的权益和下行风险。上涨概率只描述方向，不能代替对涨跌幅度和成本的估计。
+
+- **中国神华**　净赚 6.14 元说明这轮买卖盈利。要判断是否卖得好，还需要比较今天开盘卖出后留现金和继续持有到下次开盘的结果。按沪深模型的预测期限，今晚还没到比较时点。换股当天只能先卖，中芯的排名无法直接转化为当天可获得的收益。
+- **腾讯控股**　领先小米约 0.02 个百分点只能回答选哪只。是否值得买，要单独与留现金比较。今天港股通因结算数据缺失未入账，复盘要将其标为资料不足，不能算成策略主动空仓的成功案例。
+
+```mermaid
+flowchart TD
+    A["固定决策时点、比较期限和可用信息"] --> B{"当前有持仓吗"}
+    B -->|空仓| C["买入候选股和保留现金相比"]
+    B -->|持仓| D["按规则卖出和继续持有相比"]
+    C --> E["估计可能赚多少、亏多少，计入新增费用与滑点"]
+    D --> E
+    E --> F["先检查风险约束和可执行性，再记录选择及理由"]
+    F --> G["到期用相同口径对照，单列数据缺失和委托未成交"]
+    G --> H["换年份、换股票复核，检查结果能否重复"]
+```
+
+#### 离线试验 · 分开检验耐心持有与耐心等待
+
+在[实验 001](../experiments/001/README.md)的沪深九股上，2024、2025 年各用 10 万元空仓独立起算。使用同一套[冻结产业图模型](../experiments/001/results.json)，逐日执行昨日委托，再按今日收盘信号安排下一交易日。原规则要求空仓时排名第一且上涨概率超过 50% 才考虑买入，持仓失去首选地位即安排卖出。
+
+- **续持**只改卖出条件。持仓的上涨概率仍高于 50% 就保留，即使另一只排名更高。其他情形沿用原规则。
+- **等待**只改空仓时的买入条件。第一名必须严格超过 52% 才考虑开仓。52% 取自已有复盘参数，这里全年固定使用。
+- **两者合用**同时改动两项。另设全年空仓、不计利息的对照，两年期末均为 10 万元。
+
+| 年份 | 规则 | 期末权益（元） | 比同年原规则（元） | 最大回撤 | 买卖笔数 | 费用含滑点（元） | 收盘空仓天数 |
+|---|---|---:|---:|---:|---:|---:|---:|
+| 2024 | 原规则 | 101,107.01 | — | 4.20% | 188 | 3,622.99 | 102 |
+| 2024 | 续持 | 105,783.63 | +4,676.62 | 3.91% | 125 | 2,420.37 | 70 |
+| 2024 | 等待 | 99,238.28 | −1,868.73 | 6.24% | 173 | 3,326.72 | 119 |
+| 2024 | 两者合用 | 102,132.32 | +1,025.31 | 5.16% | 115 | 2,196.68 | 81 |
+| 2025 | 原规则 | 98,513.48 | — | 4.16% | 175 | 3,287.52 | 101 |
+| 2025 | 续持 | 99,931.60 | +1,418.12 | 5.66% | 69 | 1,301.40 | 37 |
+| 2025 | 等待 | 101,975.32 | +3,461.84 | 4.18% | 161 | 3,055.68 | 112 |
+| 2025 | 两者合用 | 101,290.53 | +2,777.05 | 5.66% | 67 | 1,259.47 | 42 |
+
+**少交易也可能承担更多风险。** 2025 年续持少付 1,986.12 元费用，期末却只比原规则多 1,418.12 元，仍比全年留现金少 68.40 元。收盘空仓天数从 101 天降到 37 天，最大回撤增加 1.50 个百分点。提高开仓门槛的效果在两年间反转。
+
+**换股票后还成立吗？** 每次从可交易名单移除一只，保留原模型及上游输入，与同一名单的原规则比较。续持在 2024 年的 9 组中都领先，在 2025 年有 7 组领先。2025 年移出中国神华后，续持落后 2,696.84 元。各组共享大量数据，不能把它们视作独立试验。
+
+**适用边界**　历史开盘价近似撮合，期末持仓按收盘估值，未扣假设清仓费。2024 年原规则和续持各有 1 天缺持仓收盘价，2025 年续持及两者合用各有 10 天缺神华收盘价，沿用前次估值。历史数据缺少完整的当时竞价和公告证据，样本已用于研究。上述结果只提出待验证的假设，未改动模拟盘、已封存计划或账本。
+
+#### 复核方法
+
+连续回放的 485 天权益和累计费用逐日匹配[原记录](../experiments/001/equity.csv)。分别改写两年第四季度的评分，四组此前的决定和第四季度首日开盘成交均未改变。复用[日线结算](../experiments/001/book.py)与[模拟委托及费用](../experiments/001/ledger.py)。将下方代码另存为 `compare.py`，在项目根目录运行 `PYTHONPATH=experiments/001 python3 -B compare.py .cache`，缓存须与冻结记录一致。第一段输出末两列是收盘空仓天数和缺估值天数。第二段依次列出移除各股后续持、等待、两者合用相对原规则的权益差额。
+
+```python
+from pathlib import Path
+import csv, json, sys
+import book, ledger, run
+
+folder = Path(sys.argv[1])
+model = json.loads((run.HERE / "results.json").read_text())
+(dates, closes, *_), source = run.load(folder, daily=True)
+assert all(source[s] == model["source"][s] for s in run.STOCKS)
+signals = run.live_scores(dates, closes, model["frozen_graph"])
+bars = book.records(folder)
+
+def replay(year, entry, patient, excluded=None):
+    state = ledger.initial()
+    for day, scores in signals.items():
+        if not day.startswith(year):
+            continue
+        if excluded:
+            scores = {k: v for k, v in scores.items() if k != excluded}
+        state = book.settle(state, day, bars[day], scores, historical=True)
+        held = (state["position"] or {}).get("code")
+        if held and patient and scores.get(held, 0) > .50:
+            state["pending"] = ledger.pick(day, {held: scores[held]})
+        if not held and state["pending"] and state["pending"]["probability"] <= entry:
+            state["pending"] = None
+        state["order"] = ledger.prepare(state, bars[day])
+        yield state
+
+with (run.HERE / "equity.csv").open() as f:
+    for r, ref in zip(replay("", .50, False), csv.DictReader(f), strict=True):
+        assert (r["day"], r["equity"], r["total_fees"]) == (
+            ref["day"], float(ref["equity"]), float(ref["cumulative_fees"]))
+
+for year in ("2024", "2025"):
+    for entry, patient in ((.50, False), (.50, True), (.52, False), (.52, True)):
+        rows = list(replay(year, entry, patient))
+        r = rows[-1]
+        print(year, entry, patient, len(rows), r["equity"], r["trade_count"],
+              r["total_fees"], f'{r["max_drawdown"]:.2%}',
+              sum(x["position"] is None for x in rows),
+              sum(bool(x.get("unverified")) for x in rows))
+
+for year in ("2024", "2025"):
+    for excluded in run.STOCKS:
+        end = []
+        for entry, patient in ((.50, False), (.50, True), (.52, False), (.52, True)):
+            r = list(replay(year, entry, patient, excluded))[-1]
+            end.append(round(r["equity"] * 100))
+        print(year, excluded, [(x - end[0]) / 100 for x in end[1:]])
+```
 
 </details>
