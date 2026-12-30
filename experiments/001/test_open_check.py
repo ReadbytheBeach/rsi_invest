@@ -74,9 +74,52 @@ class OpenCheck(unittest.TestCase):
     def test_valid_daily_is_unchanged_even_at_range_edge(self):
         self.yahoo(op=37.02)
         self.orig.update(open=37.02, adj_open=37.02 * 44 / 35.07)
+        (self.second.parent / "092600.txt").write_bytes(tencent("092500", "37.02"))
+        self.second.write_bytes(tencent("092721", "37.02"))
+        self.evidence = auction.read(self.cache, DAY)[CODE]
         result = self.check()
         self.assertEqual(result, self.orig)
         self.assertIsNot(result, self.orig)
+        self.request.assert_not_called()
+
+    def test_identical_price_does_not_turn_into_a_gain_at_float_precision(self):
+        self.orig.update(open=36.70, adj=35.07, adj_open=36.70000076)
+        self.yahoo(op=36.70000076)
+        exact = self.check()
+        self.assertEqual(exact["adj_open"], 36.70)
+        self.yahoo(op=36.90)
+        self.orig.update(open=36.90, adj_open=36.90)
+        self.assertEqual(self.check()["adj_open"], exact["adj_open"])
+
+    def test_plausible_conflict_only_repairs_score_never_fill(self):
+        self.yahoo(op=36.90)
+        self.orig.update(open=36.90, adj_open=36.90 * 44 / 35.07)
+        before = self.file.read_bytes()
+        fixed = self.check()
+        self.assertIsNone(fixed["open"])
+        self.assertAlmostEqual(fixed["adj_open"], 36.70 * 44 / 35.07)
+        self.assertEqual(fixed["open_check"], oc.SCORE_ONLY)
+        self.assertEqual(self.file.read_bytes(), before)
+        self.now.return_value = NOW + timedelta(days=1)
+        self.assertEqual(oc.verified_bar(self.folder, CODE, DAY, self.orig, None), fixed)
+        self.request.assert_called_once_with(DAY)
+
+    def test_plausible_conflict_needs_third_quote_and_proper_batches(self):
+        self.yahoo(op=36.90)
+        self.orig.update(open=36.90, adj_open=36.90 * 44 / 35.07)
+        self.request.return_value = None
+        self.pending()
+        self.request.assert_called_once_with(DAY)
+        self.request.reset_mock()
+        self.second.rename(self.second.with_name("092700.txt"))
+        self.pending()
+        self.request.assert_not_called()
+
+    def test_same_provider_repeated_observation_cannot_replace_missing_quote(self):
+        self.yahoo(op=36.70)
+        self.orig.update(open=36.70, adj_open=36.70 * 44 / 35.07)
+        self.second.write_bytes(tencent("092500"))
+        self.pending()
         self.request.assert_not_called()
 
     def test_repair_cache_and_recheck_on_later_day(self):

@@ -10,10 +10,12 @@ from urllib.request import Request, urlopen
 
 import auction as quotes
 import fetch
+import intraday
 
 TICKERS = {s: t for t, s in quotes.TICKERS.items() if s in fetch.STOCKS}
 URL = "https://hq.sinajs.cn/list=" + ",".join(TICKERS.values())
 PENDING = "日线开盘价未通过核验，暂停使用该开盘价。"
+SCORE_ONLY = "日线开盘价在高低价之间，但与竞价不符。两批腾讯快照与新浪盘后行情一致，仅用于方向评分，不据此记成交。"
 CORRECTED = "日线开盘价越界，已用新浪收盘行情与两次腾讯竞价快照交叉核实。"
 
 
@@ -63,20 +65,6 @@ def _sina(cache, code, day, now):
     return tuple(float(v) for v in fields[1:6])  # 开盘、前收、收盘、最高、最低
 
 
-def _twice(cache, code, day, expected):
-    stamps = set()
-    for path in sorted((cache / "auction" / day).glob("??????.txt")):
-        captured = datetime.strptime(day + path.stem, "%Y-%m-%d%H%M%S").replace(tzinfo=fetch.CN)
-        quote = quotes.parse(path.read_bytes(), captured).get(code)
-        if quote:
-            if expected is None:
-                expected = quote
-            if any(quote[k] != expected[k] for k in ("day", "open", "prev_close", "volume", "upper", "lower")):
-                return None
-            stamps.add(quote["timestamp"])
-    return expected if len(stamps) >= 2 else None
-
-
 def _yahoo(folder, code, day):
     chart = json.loads((folder / (code + ".json")).read_bytes())["chart"]
     item, = chart["result"]
@@ -97,7 +85,7 @@ def _yahoo(folder, code, day):
 
 
 def verified_bar(folder: Path, code: str, day: str, bar: dict, auction: dict | None) -> dict:
-    """正常开盘原样返回。越界须两次竞价和当日独立行情一致，否则交易与评分均停用。"""
+    """两批竞价先与日线对照。区间内的冲突即使获得旁证，也只能用于评分。"""
     invalid = dict(bar, open=None, adj_open=None, open_check=PENDING)
     try:
         now = _now()
@@ -108,20 +96,33 @@ def verified_bar(folder: Path, code: str, day: str, bar: dict, auction: dict | N
                 or not low <= close <= high or bar["close"] != round(close, 2)
                 or bar["open"] != round(op, 2)):
             return invalid
-        if low <= op <= high:
-            return bar.copy()
-        if (bar.get("div") or bar.get("split", 1) != 1 or not isfinite(bar["adj"])
-                or bar["adj"] <= 0 or (day == str(now.date()) and not auction)):
-            return invalid
         cache = folder.parent.parent
-        q = _twice(cache, code, day, auction)
-        if not q or q["prev_close"] != bar["prev_close"]:
+        # 与盘中回执共用批次和行情时间校验。两个时点仍只算一个供应商。
+        q = intraday.dual(cache, day, now).get(code)
+        if (not q or q["prev_close"] != bar["prev_close"]
+                or (day == str(now.date()) and not auction)
+                or (auction and any(auction[k] != q[k] for k in
+                                    ("day", "open", "prev_close", "volume", "upper", "lower")))):
             return invalid
+        if not isfinite(bar["adj"]) or bar["adj"] <= 0:
+            return invalid
+        inside = low <= op <= high
         opening = q["open"]
+        if opening != round(opening, 2):
+            return invalid
+        # 用同一分精度的开盘价乘复权系数，避免浮点尾差让平盘变上涨。
+        adjusted = opening * (bar["adj"] / close)
+        if inside and opening == bar["open"]:
+            return dict(bar, adj_open=adjusted)
+        if bar.get("div") or bar.get("split", 1) != 1:
+            return invalid
         expected = (opening, bar["prev_close"], bar["close"], round(high, 2), round(low, 2))
-        if (not round(low, 2) <= opening <= round(high, 2) or opening != round(opening, 2)
+        if (not round(low, 2) <= opening <= round(high, 2)
                 or _sina(cache, code, day, now) != expected):
             return invalid
-        return dict(bar, open=opening, adj_open=opening * bar["adj"] / close, open_check=CORRECTED)
+        # 原本因日线与竞价不符而被拒的委托，不能通过新评分逻辑变成成交。
+        if inside:
+            return dict(bar, open=None, adj_open=adjusted, open_check=SCORE_ONLY)
+        return dict(bar, open=opening, adj_open=adjusted, open_check=CORRECTED)
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError, ArithmeticError):
         return invalid

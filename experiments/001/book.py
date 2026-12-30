@@ -75,13 +75,15 @@ def settle(state, d, bars, scores, *, historical=False):
         if not historical and ratio == 1 and not div:
             quote = bar.get("auction") or {}
             reference = quote.get("prev_close")
-            if not reference or quote.get("day") != d or quote.get("open") != bar.get("open"):
-                return dict(state, unverified=True, pending=None, order=None, trades=[],
-                            notes=["持仓缺少可核对的开盘快照，暂停交易和估值。"])
-            if reference != bar.get("prev_close") or (state.get("order") and
-                                                      reference != state["order"]["reference"]):
+            # 核验失败可能先清空开盘价。有效的当日参考价冲突仍需冻结到权益核清。
+            same_day = bool(reference and quote.get("day") == d)
+            if same_day and (reference != bar.get("prev_close") or
+                             (state.get("order") and reference != state["order"]["reference"])):
                 return dict(state, unverified=True, action_hold=True, pending=None, order=None,
                             trades=[], notes=["持仓竞价参考价与前收不符，核实权益变动前暂停。"])
+            if not same_day or not bar.get("open") or quote.get("open") != bar["open"]:
+                return dict(state, unverified=True, pending=None, order=None, trades=[],
+                            notes=["持仓缺少可核对的开盘快照，暂停交易和估值。"])
         if ratio != 1 or div:
             if not historical:
                 return dict(state, unverified=True, action_hold=True, pending=None, order=None,

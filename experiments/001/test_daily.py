@@ -168,6 +168,11 @@ class Trial(unittest.TestCase):
         ref = dict(day=daily.START, open=9.8, prev_close=9.8)
         changed = dict(open=9.8, prev_close=10, close=9.9, auction=ref)
         self.assertTrue(daily.advance(seed, {code:changed}, daily.START, {})["action_hold"])
+        # 开盘核验失败不能掩盖持仓的前收冲突。
+        cleared = daily.advance(seed, {code:dict(changed, open=None)}, daily.START, {})
+        self.assertTrue(cleared.get("action_hold"))
+        with self.assertRaises(ValueError):
+            daily.advance(cleared, {}, "2026-12-29", {})
         s = daily.advance(seed, {code:dict(div=.2, close=9.8)}, daily.START, {})
         self.assertTrue(s["action_hold"])
         self.assertEqual(s["equity"], 50000)
