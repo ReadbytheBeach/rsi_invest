@@ -54,6 +54,7 @@
 | 2026-12-30 | [交易、持有与空仓的元能力](#交易持有与空仓的元能力) | 怎样判断什么时候值得行动，什么时候应该耐心等待？ | 用同一批信号分别检验延长持有、提高买入门槛。续持减少了费用，但换一组股票或换一年，结果可能反转。保留现行模拟策略。 |
 | 2026-12-30 | [跨越牛熊转换的十六年](#跨越牛熊转换的十六年) | 多看几轮牛熊转换，何时该持有或空仓的判断会怎样变化？ | 2010 至 2025 年连续回放。续持与等待合用时前八年累计 +38.08%，后八年 +0.28%。转向幅度和观察期限都会改变比较结果。 |
 | 2026-12-30 | [黑天鹅与无法卖出的风险](#黑天鹅与无法卖出的风险) | 遇到无法预知的极端冲击，卖单也无法成交，账户能承受多少损失？ | 用合成行情测试连续三天无法卖出。事前仓位决定损失规模，事后暂停新买不能消除旧仓损失。 |
+| 2026-12-30 | [现金与长期判断](#现金与长期判断) | 借鉴巴菲特和芒格，如何形成自己的现金、趋势和长期持有判断？ | 先检验预测失效时的承受力，再比较现金、原仓和新机会。120 日重选对照在后八年仅有 55 个起点领先各自的随机基准，共 120 个起点。 |
 
 <!-- 交流摘要追加位置。新行紧接上一条记录，保留表格与本标记之间的空行。 -->
 
@@ -1319,6 +1320,129 @@ if __name__ == "__main__":
         4880,
     ]
     print(json.dumps(rows, indent=2))
+```
+
+### 现金与长期判断
+
+**先假设预测失效，再问眼前的机会值不值得放弃现金或原持仓。** 今天讨论巴菲特和芒格的做法，仅作为研究参考。伯克希尔的经营现金流、融资条件和投资期限与这笔模拟资金不同，没有照搬它的现金比例、买卖时机或持股期限。
+
+| 参考材料 | 由此提出的独立检验 |
+|---|---|
+| 巴菲特在[2010 年股东信](https://www.berkshirehathaway.com/letters/2010ltr.pdf#page=21)讨论极端情况下的流动性 | 同时假定预测错误、卖不出去、待交收资金不可用，先检查剩下的可用现金和可能的损失，再考虑开仓。 |
+| 巴菲特在[2013 年股东信](https://www.berkshirehathaway.com/letters/2013ltr.pdf#page=18)讨论多年盈利能力和买入价格 | 分开记录市场价格趋势与企业经营趋势。前者反映市场行为，后者需要按披露日期核实现金流、负债、资本回报和竞争优势，还要考虑价格是否已经透支这些预期。 |
+| 芒格在[2014 年报署名文章](https://www.berkshirehathaway.com/2014ar/2014ar.pdf#page=44)同时谈到等待和漏掉好机会的代价 | 明确当时有资格买却主动放弃的标的。用同一期限核算等待避免的损失和错过的收益，另列因资料缺失被迫放弃的情形。 |
+
+```mermaid
+flowchart TD
+    A["假设预测全错，且无法及时退出"] --> B{"损失和可用现金是否仍可承受"}
+    B -->|否| C["缩小拟开仓金额或保留现金"]
+    B -->|是| D["先写明持有依据、适用期限和失效条件"]
+    D --> E["短期看价格、流动性与交易成本"]
+    D --> F["长期看企业持续获利能力和估值"]
+    E --> G["分别与维持原仓、持有现金和简单对照比较"]
+    F --> G
+    G --> H["到期核算，检查换起点、换年份后还有没有优势"]
+    H --> I["依据失效就重新评估，不能因短线亏损而延长解释期限"]
+```
+
+#### 不用模型分数，长持还能赚钱吗
+
+在[十六年回放](#跨越牛熊转换的十六年)的同一批沪深样本上，每组从 10 万元开始。按固定间隔从当天能评分的股票里选一只，分别选模型第一名和等概率随机选择。两边都取消分数门槛，下次重选前保留目标，成交仍受预算、整手、限价和停牌约束。复核间隔不等于实际持有天数。全程现金按无息计算，收益为零。
+
+| 从样本首日开始的重选间隔 | 模型累计净收益 | 随机 100 条路径的中位数 | 模型在 2018–2025 年 | 同期随机中位数 |
+|---|---:|---:|---:|---:|
+| 每个交易日 | +1.19% | −37.29% | −14.44% | −18.49% |
+| 每 20 个交易日 | +23.37% | +43.11% | +7.05% | +13.92% |
+| 每 120 个交易日 | +90.75% | +64.82% | +20.24% | +21.52% |
+
+**起点足以改变印象。** 把首次重选推迟 0 到 119 个交易日，之前留现金。每个起点固定使用 10 个配对随机种子，用该起点随机净收益的中位数做比较。120 日组在 2010–2025 年有 88 个起点领先，差额中位数为 +15.61 个百分点。只计后八年、沿用原有仓位，领先起点降至 55 个，差额中位数为 −1.32 个百分点。不同起点共享大部分行情，不能解释成独立胜率。
+
+**要保留的判断习惯**　慢一点交易也能获得收益，可能来自股票池、市场行情、在场时间或费用差异。随机组只消除了按模型分数排序的环节，仍有事后选股偏差。本试验没有当时可见的完整财报和估值序列，无法验证企业价值策略。原短期模型的预测期也没有变为 120 天。短线买入后若要转为长期持有，需要单独写出新的经营证据、估值依据和退出条件。长期研究与两个月的模拟账户分开，现有委托、模型权重和风控参数保持原样。
+
+#### 复现与验收
+
+复用[离线回放程序](../experiments/001/cycles.py)的历史缓存和费率假设。将下方代码保存为 `patience.py`，在项目根目录执行 `PYTHONPATH=experiments/001 python3 -B patience.py .cache/cycles paths.csv`。共 1,821 条路径，每个间隔的首个起点使用随机种子 0 至 99，其余起点用 0 至 9。种子 −1 表示模型第一名。已抽查目标切换时点、截断候选名单后的前序一致性和全程现金对照。日线模拟沿用停牌前估值，期末按市值估计，历史交易成本和红利税均为近似。
+
+```python
+"""比较同日的模型首选与随机选股，均按固定间隔复核，不改变日常模拟。"""
+
+import csv
+from pathlib import Path
+import random
+import sys
+from statistics import median
+import cycles
+
+
+def schedule(pools, seed, interval, offset=0):
+    rng = random.Random(seed)
+    current = {}
+    for j, (day, pool) in enumerate(pools.items()):
+        u = rng.random()
+        if j % interval == offset:
+            # 1.0 仅用来传递目标代码，不能解释为模型概率。
+            current = {pool[int(u * len(pool))]: 1.0} if pool else {}
+        yield day, current
+
+
+def trial(pools, bars, seed, interval, offset=0):
+    signals = dict(schedule(pools, seed, interval, offset))
+    path = cycles.replay(signals, bars, 0.52, True)
+    peak, dd = 100000, 0.0
+    for r in path:
+        peak = max(peak, r["equity"])
+        dd = max(dd, 1 - r["equity"] / peak)
+    halfway = next(r["equity"] for r in reversed(path) if r["day"] < "2018")
+    nav = path[-1]["equity"]
+    return dict(
+        interval=interval,
+        seed=seed,
+        offset=offset,
+        nav=nav,
+        dd=round(dd * 100, 5),
+        net=round(nav / 1000 - 100, 5),
+        late=round((nav / halfway - 1) * 100, 5),
+        trades=sum(bool(r["trade"]) for r in path),
+        cost=round(sum(r["cost"] for r in path), 2),
+        flat=sum(not r["held"] for r in path),
+        stale=sum(r["stale"] for r in path),
+    )
+
+
+if __name__ == "__main__":
+    folder = Path(sys.argv[1])
+    cycles.verify_inputs(folder)
+    bars, _ = cycles.prices(folder)
+    scores, _ = cycles.train(bars)
+    pools = {d: sorted(p) for d, p in scores.items()}
+    first = {d: sorted(p, key=lambda s: (-p[s], s))[:1] for d, p in scores.items()}
+    rows = []
+    for interval in (1, 20, 120):
+        # 仅改变随机抽取或取第一名，两边都不设分数门槛。
+        batch = [trial(pools, bars, seed, interval) for seed in range(100)]
+        ranked = [trial(first, bars, -1, interval, offset) for offset in range(interval)]
+        rows.extend(batch + ranked)
+        # 每个起点配对相同的 10 个随机种子。第一个起点的结果复用，不重复计数。
+        controls = [batch[:10]]
+        for i in range(1, interval):
+            controls.append([trial(pools, bars, seed, interval, i) for seed in range(10)])
+            rows.extend(controls[-1])
+        print(interval, "首日开始，模型与随机组中位数")
+        for k in ("net", "late", "dd", "cost", "flat"):
+            print(k, ranked[0][k], median(r[k] for r in batch))
+        for k in ("net", "late"):
+            extra = [r[k] - median(v[k] for v in b) for r, b in zip(ranked, controls, strict=True)]
+            print(k, "各起点模型领先数、差额中位数", sum(x > 0 for x in extra), median(extra))
+        print(
+            "各起点模型累计收益范围",
+            min(r["net"] for r in ranked),
+            max(r["net"] for r in ranked),
+            flush=True,
+        )
+    with Path(sys.argv[2]).open("w", newline="") as f:
+        out = csv.DictWriter(f, rows[0].keys(), lineterminator="\n")
+        out.writeheader()
+        out.writerows(rows)
 ```
 
 </details>
