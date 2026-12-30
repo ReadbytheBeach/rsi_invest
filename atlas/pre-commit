@@ -1,0 +1,6 @@
+#!/bin/sh
+# 只处理本项目已经暂存的脱敏变更，绝不代为提交或联网。
+set -eu
+if ! git diff --cached --quiet -- atlas/events.json atlas/template.html atlas/build.py; then
+    python3 -B atlas/build.py --stage
+fi

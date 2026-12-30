@@ -1,4 +1,4 @@
-"""Serve exactly one page and fixed JSON resources on loopback."""
+"""Serve the dashboard, atlas and fixed JSON resources on loopback."""
 from concurrent.futures import ThreadPoolExecutor
 import http.server
 import json
@@ -53,6 +53,12 @@ class Handler(http.server.BaseHTTPRequestHandler):
         kind = "application/json"
         if path in {"/", "/index.html"}:
             data = (ROOT / "dashboard/index.html").read_bytes()
+            kind = "text/html"
+        elif path in {"/atlas", "/atlas/"}:
+            try:
+                data = (ROOT / "atlas/index.html").read_bytes()
+            except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+                return self.send_error(404)
             kind = "text/html"
         elif path == "/status.json":
             data = json.loads((STATE / "training.json").read_bytes())

@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>投资元能力图谱 · RSI Invest</title>
+<style>
+:root{--ink:#142f36;--quiet:#526873;--hair:#d9e1df;--green:#066b55;--paper:#f3f6f5;--soft:#e8efec}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.6 system-ui,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-variant-numeric:tabular-nums}
+button,a,select{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button,select{background:none;border:none;padding:0}
+button:hover,a:hover{color:var(--green)}
+:focus-visible{outline:3px solid #09866d;outline-offset:3px}
+h1,h2,h3,p{margin:0} h1,h2,h3{line-height:1.36}
+[hidden]{display:none!important}
+svg{vertical-align:middle}
+button,header,nav,.line,.row,.datebox,.logo,.link{display:flex;align-items:center}
+button,.link{gap:7px;justify-content:center}
+a{text-decoration:none}
+header{background:#fff;border-bottom:1px solid var(--hair)}
+.wrap{max-width:1440px;margin:0 auto;width:100%;padding:0 clamp(20px,4vw,64px)}
+.line{gap:30px;min-height:68px}.logo{gap:10px;letter-spacing:.11em;font-size:15px;font-weight:800;white-space:nowrap}
+.logo svg{width:32px;height:32px}
+nav{gap:26px;margin-left:12px;align-self:stretch}
+nav button{position:relative;color:var(--quiet);font-size:14px;font-weight:550}
+nav button[aria-pressed=true]{font-weight:700;color:var(--green)}
+nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;right:0;height:3px;background:var(--green)}
+nav button{height:100%}
+.row{margin-left:auto;gap:11px}
+.datebox,.tool{border:1px solid var(--hair);border-radius:8px;height:36px;font-size:13px;font-weight:560;position:relative}
+.datebox svg{position:absolute;pointer-events:none;left:11px}
+.datebox svg:last-child{left:auto;right:9px}
+select{appearance:none;-webkit-appearance:none;padding:0 32px 0 36px;line-height:34px;border-radius:8px}
+.tool{padding:0 13px}.tool:hover,.datebox:hover{background:#f2f7f5}
+.intro{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:29px 0 22px}
+h1{font-size:clamp(25px,2.3vw,34px);letter-spacing:.035em;font-weight:720}
+.intro p{font-size:14px;color:var(--quiet);margin-top:6px}
+.filters{display:flex;flex-wrap:wrap;gap:5px;background:#e5ebe9;border:1px solid #e0e7e4;padding:4px;border-radius:11px}
+.filters button{padding:6px 11px;font-size:13px;font-weight:550;white-space:nowrap;border-radius:7px;gap:6px}
+.filters button[aria-pressed=true]{box-shadow:0 1px 4px #16372814;background:white}
+.filters b{font-size:13px;font-weight:720;color:var(--tone,var(--ink))}
+.live{--tone:#00755e;--pale:#e0f5ed;--stroke:#a5d6c7}
+.tested{--tone:#365fbb;--pale:#e8efff;--stroke:#b7caf0}
+.open{--tone:#9c570d;--pale:#fff1db;--stroke:#e8c890}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--tone)}
+.open .dot{background:none;border:1.6px solid var(--tone);border-radius:1px;transform:rotate(45deg)}
+.tested .dot{border-radius:2px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(330px,29vw,400px);gap:18px;align-items:stretch}
+.card{border:1px solid var(--hair);background:white;border-radius:18px;box-shadow:0 3px 14px #172e3804;min-width:0}
+.map{position:relative;isolation:isolate;overflow:hidden;background-color:#fcfefd;background-image:radial-gradient(#d6e1df .74px,transparent .88px);background-size:17px 17px;display:flex;flex-direction:column}
+.maphead,.foot,.note,.detailhead,.loghead{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.maphead{padding:20px 24px 0;font-size:14px;font-weight:650}
+.maphead span{display:flex;align-items:center;gap:7px}
+.maphead span:last-child{font-size:12px;color:var(--quiet);font-weight:450}
+#board{flex:auto;position:relative;margin:4px clamp(16px,2vw,34px) 12px;min-height:calc(var(--rows) * 73px + 20px)}
+#lines{position:absolute;width:100%;height:100%;inset:0;overflow:visible;pointer-events:none}
+#nodes{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(var(--rows),1fr);align-items:center;justify-items:start;padding:10px 0}
+.node{width:55%;height:52px;border:1px solid var(--stroke);border-radius:11px;background:#fff;justify-content:flex-start;gap:10px;padding:0 clamp(8px,1.05vw,16px);font-weight:630;font-size:clamp(13px,1.1vw,16px);box-shadow:0 2px 4px #15252c05;text-align:left;line-height:1.3;transition:transform .15s,box-shadow .15s}
+.node[data-side=right]{justify-self:end}
+.node b{font:600 12px/28px ui-monospace,monospace;color:var(--tone);background:var(--pale);border-radius:7px;text-align:center;min-width:29px;letter-spacing:.01em}
+.node[aria-pressed=true]{background:var(--tone);border-color:var(--tone);color:white;box-shadow:0 4px 14px #14353c1e}
+.node[aria-pressed=true] b{background:#ffffff29;color:white}
+.node:enabled:hover{transform:translateY(-2px);box-shadow:0 5px 16px #0b36371c;border-color:var(--tone)}
+.node:disabled{opacity:.33;cursor:default}
+.node .dot{margin-left:auto;flex-shrink:0;width:6px;height:6px}
+.node[aria-pressed=true] .dot{background:white;border-color:white}
+.hub{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:min(23%,166px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;color:white;background:linear-gradient(145deg,#154c4e,#102e38 77%);box-shadow:0 10px 22px #052e3725;pointer-events:none}
+.hub strong{font-size:clamp(38px,4vw,58px);font-weight:550;line-height:1.1;letter-spacing:-.04em;margin-top:-3px}
+.hub span{font-size:13px;color:#d5efea;letter-spacing:.12em;margin-top:3px}
+.hub svg{color:#8de6be;margin-bottom:5px}
+.detail{display:flex;flex-direction:column;padding:23px 25px;position:relative;overflow:hidden}
+.detail:before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:var(--tone)}
+.detailhead{justify-content:flex-start}
+.kicker{font-size:13px;letter-spacing:.03em;font-weight:670;color:var(--tone);display:flex;align-items:center;gap:8px}
+.kicker b{font:650 13px ui-monospace,monospace;padding:5px 7px;background:var(--pale);border-radius:6px}
+.arrows{margin-left:auto;display:flex;gap:6px}
+.arrows button{border:1px solid var(--hair);border-radius:50%;width:29px;height:29px}
+.arrows button:hover{background:var(--pale);color:var(--tone)}
+.arrows button:disabled{opacity:.3;cursor:default}
+#question{font-size:clamp(20px,1.55vw,24px);letter-spacing:.01em;margin:17px 0 19px}
+.texts{flex:1;display:flex;flex-direction:column;gap:17px}
+.texts h3,.sources h3{font-size:13px;display:flex;align-items:center;gap:8px;font-weight:690}
+.texts h3 svg{color:var(--tone)}
+.texts p{font-size:14px;line-height:1.7;color:#405762;margin-top:5px}
+.sources{border-top:1px solid var(--hair);margin-top:20px;padding-top:14px}
+#links{display:flex;gap:6px 16px;flex-wrap:wrap;margin-top:6px}
+#links a,.jump{color:var(--tone,var(--green));font-size:13px;font-weight:600;display:inline-flex;gap:4px;align-items:center}
+#links a:hover,.jump:hover{text-decoration:underline}
+.note{margin-top:16px;padding:16px 22px;justify-content:flex-start;gap:18px;flex-wrap:wrap;font-size:14px}
+.note strong{display:flex;gap:8px;align-items:center;color:var(--green)}
+.note p{flex:1;line-height:1.6;color:#3b555c}
+.note button{margin-left:auto;white-space:nowrap}
+.foot{font-size:12px;color:var(--quiet);padding:18px 2px 26px;flex-wrap:wrap}
+.foot a:hover{text-decoration:underline}
+#log{padding:5px 25px}
+.entry{display:grid;grid-template-columns:135px 1fr;gap:12px;padding:20px 0}
+.entry+.entry{border-top:1px solid var(--hair)}
+.entry time{font-size:14px;font-weight:660;color:var(--green)}
+.entry p{margin-bottom:12px;font-size:16px;font-weight:580}
+.changes{display:flex;gap:9px;flex-wrap:wrap}
+.changes button{border-radius:7px;border:1px solid var(--stroke);padding:6px 11px;font-size:13px;color:var(--tone)}
+.changes button:hover{background:var(--pale)}
+.changes small{font-size:12px;color:var(--quiet)}
+.changes button b{font-family:monospace}
+@media(max-width:1130px){
+.wrap{padding:0 24px}.layout{grid-template-columns:minmax(0,1fr) 325px;gap:14px}
+.detail{padding:20px}.node{width:59%;font-size:14px;gap:7px;padding:0 10px}.node .dot{display:none}
+.filters button{padding:6px 9px}.hub{width:23%}.hub svg{width:19px;height:18px}
+}
+@media(max-width:960px){
+.layout{grid-template-columns:1fr}.intro{flex-wrap:wrap;gap:14px}#board{min-height:calc(var(--rows) * 65px + 26px)}
+.node{width:55%;max-width:210px}.node .dot{display:block}.detail{padding:21px 24px}.texts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}.sources{display:flex;align-items:center;gap:20px;flex-wrap:wrap}#links{margin:0}.line{gap:15px}.logo{font-size:14px}nav{gap:20px}
+}
+@media(max-width:690px){
+.wrap{padding:0 15px}.line{gap:0 8px;flex-wrap:wrap;padding-top:12px}.logo{font-size:13px;letter-spacing:.06em;gap:7px}.logo svg{width:27px;height:27px}
+nav{height:43px;order:3;width:100%;margin:2px 0 0;gap:26px}.tool span{display:none}.tool{padding:0;width:32px}.row{gap:6px}.tool,.datebox{height:32px}select{padding:0 22px 0 29px;font-size:12px;line-height:30px}.datebox svg{left:7px;width:15px}.datebox svg:last-child{right:5px}
+.intro{padding:18px 0 13px;gap:12px}.intro p{font-size:12px;margin-top:5px}
+.filters{width:100%;padding:3px;gap:1px;justify-content:space-between}.filters button{padding:6px 4px;gap:4px;font-size:12px;flex:1 1 auto}.filters b{font-size:12px}.dot{width:6px;height:6px}
+.card{border-radius:13px}.maphead{padding:14px 14px 0;font-size:13px}.maphead span:last-child{font-size:11px}
+#board{margin:2px 11px 6px;min-height:calc(var(--rows) * 53px + 20px)}
+.node{width:70%;min-height:39px;height:auto;padding:5px 6px;font-size:12px;gap:6px;border-radius:8px}.node b{min-width:22px;font-size:11px;line-height:23px;border-radius:5px}.node .dot{display:none}
+.hub{width:21%}.hub strong{font-size:28px}.hub span{font-size:10px;letter-spacing:0;margin-top:0}.hub svg{display:none}
+.detail{padding:16px 17px}.texts{display:flex;gap:14px}#question{margin:11px 0 16px;font-size:19px}
+.note{gap:5px 14px;padding:12px 16px;font-size:13px}.note p{order:3;flex-basis:100%}
+.sources{gap:8px 12px}.entry{display:block;padding:15px 0}.entry time{font-size:13px}.entry p{margin-top:4px;font-size:14px}#log{padding:4px 16px}
+.foot{font-size:11px;gap:5px}.changes button{padding:5px 8px;gap:4px}
+}
+@media(max-width:370px){.node{gap:4px;font-size:11px;padding:3px}.node b{min-width:18px;font-size:10px}.filters .dot{display:none}.hub strong{font-size:24px}.node{width:72%}.wrap{padding:0 10px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@page{size:A4 landscape;margin:10mm}
+@media print{
+body{background:white;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+header,.filters,.detail,.note button,#log,.maphead span:last-child,.foot a{display:none!important}
+.wrap{padding:0;width:100%}#overview{display:block!important}.map{break-inside:avoid}.intro{padding:8px 0 12px}
+#board{min-height:calc(var(--rows) * 66px + 20px);margin:0 45px}.node{height:48px;font-size:15px;width:55%;max-width:205px}.node .dot{display:block}
+.node:disabled{opacity:1}.hub{width:145px}.note{margin-top:10px}.foot{padding:8px 0}.maphead{padding:10px 20px 0}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="wrap line">
+<div class="logo">
+<svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#103f42"/><g stroke-linecap="round" fill="none" stroke-width="3.3"><path d="M9 24V19M16 24V13M23 24V9" stroke="#a6efd4"/><path d="M28 24V18" stroke="#fff"/></g></svg>
+RSI INVEST
+</div>
+<nav aria-label="切换视图"><button id="showmap" aria-pressed="true">能力总图</button><button id="showlog" aria-pressed="false">演进记录</button></nav>
+<div class="row"><label class="datebox"><span data-icon="calendar"></span><select id="days" aria-label="选择快照日期"></select><span data-icon="down"></span></label>
+<button class="tool" id="print" aria-label="打印总图" title="打印总图或另存为 PDF"><i data-icon="print"></i><span>打印总图</span></button></div>
+</div>
+</header>
+<main class="wrap">
+<div class="intro"><div><h1>投资元能力图谱</h1><p id="subtitle"></p></div><div class="filters" id="filters" role="group" aria-label="按进展查看"></div></div>
+<section id="overview">
+<div class="layout">
+<section class="map card" aria-label="投资元能力总图">
+<div class="maphead"><span><i data-icon="network"></i><b id="viewlabel">能力分布</b></span><span id="hint">选择节点，查看依据与局限</span></div>
+<div id="board">
+<svg id="lines" aria-hidden="true"></svg>
+<div class="hub" aria-hidden="true"><i data-icon="layers"></i><strong id="total"></strong><span id="totaltext">项元能力</span></div>
+<div id="nodes"></div>
+</div>
+</section>
+<aside class="card detail" id="detail" aria-label="选中能力的详情">
+<div class="detailhead"><div class="kicker"><b id="number"></b><span id="stage"></span></div>
+<div class="arrows"><button id="prev" title="上一项" aria-label="上一项"><i data-icon="left"></i></button><button id="next" title="下一项" aria-label="下一项"><i data-icon="right"></i></button></div></div>
+<h2 id="question" aria-live="polite"></h2>
+<div class="texts">
+<div><h3><i data-icon="focus"></i>判断方法</h3><p id="method"></p></div>
+<div><h3><i data-icon="chart"></i><span id="evtitle">研究依据</span></h3><p id="evidence"></p></div>
+<div><h3><i data-icon="scope"></i>局限与下一步</h3><p id="limit"></p></div>
+</div>
+<div class="sources"><h3>查看原始记录</h3><div id="links"></div></div>
+</aside>
+</div>
+<div class="note card"><strong><i data-icon="edit"></i><span id="daytitle"></span></strong><p id="note"></p><button id="toLog" class="jump">演进记录 <i data-icon="right"></i></button></div>
+</section>
+<section id="log" class="card" aria-label="按日期回看" hidden></section>
+<footer class="foot"><span>中国股票模拟研究 · 北京时间 · 运行状态不代表盈利能力</span><a href="https://github.com/ReadbytheBeach/rsi_invest/blob/main/journal/README.md#投资元能力盘点" target="_blank" rel="noopener noreferrer">研究交流总档 ↗</a></footer>
+<noscript>请在浏览器中启用 JavaScript 查看图谱。</noscript>
+</main>
+<script id="events" type="application/json">[{"day":"2026-12-30","note":"首次整理 12 项投资判断，区分正在运行的规则、离线实验与尚待建立的能力。","items":[{"id":"01","title":"证据核验","status":"live","question":"数据够不够支持这个结论？","method":"逐笔对照事先封存的计划、竞价记录和日终账本。信息不全时单独标记待核。","evidence":"12月30日，腾讯控股早盘模拟撮合了100股，日终因缺少结算汇兑比率未确认买入。","limit":"复盘时分开记录没有买入意愿、没有成交和无法确认，避免把数据缺口算成择时成功。","sources":[{"label":"买卖依据","path":"journal/README.md#今日买卖的理由"},{"label":"盘中与日终核对","path":"reports/2026-12-30.md#交易时段执行与盘后核对"}]},{"id":"02","title":"开仓风控","status":"live","question":"风险是否允许开新仓？","method":"检查境内股票的公告和沪深样本的普跌程度。个股风险可暂停该股买入，普跌可暂停三市场开仓。","evidence":"12月30日，立讯精密评分达到52.11%，超过开仓门槛，因公告覆盖不足暂缓买入。","limit":"标题筛查可能遗漏正文和后续事件。暂停新开仓时，原有持仓仍然承担价格波动风险。","sources":[{"label":"盘后检查","path":"experiments/001/decisions.py"},{"label":"当日风控记录","path":"strategies/2026-12-30.md#本期逐日复盘与异常情况"}]},{"id":"03","title":"模型增益","status":"live","question":"复杂模型有没有带来额外价值？","method":"让产业图模型和只看个股的模型使用相同预算与交易规则，逐日比较预测误差、费用和账户权益。","evidence":"截至12月30日，已取得18组同股同日的配对预测。两个沪深模拟账户的扣费后权益均为50,006.14元。","limit":"相同的选股结果可能掩盖模型差异。还需单看两组意见分歧时的表现，并保留全期对照。","sources":[{"label":"模型对照记录","path":"strategies/2026-12-30.md"},{"label":"策略评价","path":"reports/2026-12-30.md#策略评价"}]},{"id":"04","title":"开仓门槛","status":"live","question":"最近的表现是否值得收紧门槛？","method":"各市场近20个自然日内至少完成5笔买卖配对且平均净收益率不高于零时，才把开仓门槛提高到52%。","evidence":"截至12月30日，沪深只确认一笔完整买卖，平均净收益率为正，新买入仍须超过50%的门槛。","limit":"现有规则只收紧新买入条件。要验证是否有用，还需和门槛始终固定的账户比较。","sources":[{"label":"自动复盘规则","path":"experiments/001/learning.py"},{"label":"门槛与样本","path":"strategies/2026-12-30.md#本期逐日复盘与异常情况"}]},{"id":"05","title":"多周期资金流","status":"tested","question":"大单流向换个观察周期还成立吗？","method":"逐日核对大单净额，按不同周期求和，再剔除净额绝对值最大的一天，检查流向是否改变。","evidence":"截至12月28日，五日合计净流入的五只股票中，有三只在剔除影响最大的一天后转为净流出。","limit":"历史记录不足以覆盖完整的二十个交易日。七个周期只用合成数据测过算法，尚待真实样本检验。","sources":[{"label":"五日资金对照","path":"journal/README.md#从个股例子提炼元技能"},{"label":"多周期方法","path":"skills/analyze-flow-horizons/SKILL.md"}]},{"id":"06","title":"快慢策略调权","status":"tested","question":"快慢策略该如何分配权重？","method":"按过去20或120个交易日的扣费表现，每月调整两个模型的评分权重，再与权重固定的组合比较。","evidence":"2025年回放中，长窗口调权组的141笔成交，与产业图权重固定为四成的对照组逐笔相同。","limit":"固定四成的对照是事后补充的。下次应先写定权重方案，再用新的不重叠时段检验。","sources":[{"label":"权重方案","path":"journal/README.md#快速决策与长期复盘"},{"label":"成交差异","path":"journal/README.md#是否采用调权"}]},{"id":"07","title":"交易与等待","status":"tested","question":"交易、续持和留现金，哪个更好？","method":"空仓时把买入与保留现金比较，持仓时把卖出与继续持有比较。对齐起点和期限后扣除新增成本。","evidence":"2025年独立回放中，续持组比原规则多了1,418.12元，却比全程持有无息现金少了68.40元。","limit":"减少换手也可能增加持仓风险。还要更换起点并与随机选股比较，辨别收益来自哪里。","sources":[{"label":"持有与空仓对照","path":"journal/README.md#交易持有与空仓的元能力"},{"label":"随机选股对照","path":"journal/README.md#现金与长期判断"}]},{"id":"08","title":"牛熊转换","status":"tested","question":"经验能跨牛熊阶段复用吗？","method":"跟踪沪深300指数的阶段高低点，达到预定变动幅度才确认转向。比较确认后不同期限的策略收益。","evidence":"十六年回放用20%确认转向。随后60个交易日，续持在七次转强中六次领先原规则，七次转弱中仅两次领先。","limit":"部分观察时段重叠，改变转向门槛也会改变结论。跑赢原规则时，账户仍可能亏损。","sources":[{"label":"转向与收益","path":"journal/README.md#跨越牛熊转换的十六年"},{"label":"敏感性检查","path":"journal/README.md#哪些结果能重复"}]},{"id":"09","title":"极端压力测试","status":"tested","question":"预测失效且无法退出时，会损失多少？","method":"在八条合成路径里改变仓位和冲击时点，模拟连续跌停卖不出，逐日估值，恢复成交后计算退出净额。","evidence":"假设持仓市值一万元，连续三天每天跌20%，第四天按前收盘价卖出，计入卖出成本共损失4,890.17元。","limit":"合成情景无法给出发生概率或最大损失。还需检验多只股票一起下跌和更长时间不能退出的情况。","sources":[{"label":"八条压力路径","path":"journal/README.md#黑天鹅与无法卖出的风险"},{"label":"模拟成交规则","path":"experiments/001/ledger.py"}]},{"id":"10","title":"信号时效","status":"tested","question":"信息迟到后，原来的判断还值多少？","method":"把买入和退出评分同时推迟一、二或五个交易日，仍按届时可见的行情、限价和成本重放交易。","evidence":"十六年回放中，评分晚到两天时续持与等待合用组累计净赚70.77%，晚到五天时四组全部亏损。","limit":"挪动评分日期没有测出消息传播速度。需要分别记录公开、实际接收和最早可成交的时点。","sources":[{"label":"评分延迟试验","path":"journal/README.md#信息不对称与信号时效"},{"label":"历史回放代码","path":"experiments/001/cycles.py"}]},{"id":"11","title":"识别优势失效","status":"open","question":"能否在当时就识别自己已经失去优势？","method":"拟事先写明暂停与恢复条件，在资料齐备时持续比较模型和简单对照的扣费表现，再统计误停和漏判。","evidence":"续持与等待合用组在十六年回放的前八年累计赚了38.08%，后八年只赚了0.28%。","limit":"事后分段能看到表现变化，尚不能定位当时何日应停。要用未参与规则设计的后续数据检验。","sources":[{"label":"分段回放","path":"journal/README.md#跨越牛熊转换的十六年"},{"label":"待验证目标","path":"journal/README.md#投资元能力盘点"}]},{"id":"12","title":"行动节奏","status":"open","question":"何时要快，何时放慢，何时维持现状？","method":"拟只用当时能核实的信息确定行动节奏，预先写明复核时点，将每次决定与固定节奏的方案比较。","evidence":"12月30日，神华这轮交易净赚6.14元。假设继续持有到下次开盘，当晚仍无法比较两种选择。","limit":"尚未建立自动选择节奏的规则。需同时统计等待躲过的损失和错过的收益，另列执行受阻的案例。","sources":[{"label":"神华决策复盘","path":"journal/README.md#投资的快与慢"},{"label":"待验证目标","path":"journal/README.md#投资元能力盘点"}]}]}]</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const labels={live:"运行中",tested:"离线检验",open:"待建立"};
+const keys=Object.keys(labels);
+const icons={
+ calendar:'M7 3v4m10-4v4M3 10h18M5 5h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V7q0-2 2-2M8 14h2m4 0h2M8 17h2',
+ down:'M6 9l6 6 6-6',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',external:'M6 18L18 6M7 6h11v11',
+ print:'M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6zM17 11.5h1',
+ network:'M9 5h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 10v3m-6 2v-2h12v2',
+ focus:'M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5M8 12a4 4 0 1 0 8 0a4 4 0 1 0-8 0',
+ chart:'M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5',
+ scope:'M12 3l9 4v5q0 6-9 10-9-4-9-10V7zM12 8v5m0 3v.2',
+ edit:'M14 4H5Q3 4 3 6v13q0 2 2 2h13q2 0 2-2v-7M16 5l3 3M8 16l4-1L22 5l-3-3L9 12z',
+ layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'
+};
+function icon(key,n=16){
+  const s=svg("svg",{width:n,height:n,viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":1.75,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"});
+  s.append(svg("path",{d:icons[key]}));return s;
+}
+function svg(tag,attrs){
+  const el=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [name,val] of Object.entries(attrs))el.setAttribute(name,val);
+  return el;
+}
+function el(tag,cls,text){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text!=null)node.textContent=text;
+  return node;
+}
+document.querySelectorAll("[data-icon]").forEach(node=>node.replaceWith(icon(node.dataset.icon,node.dataset.icon==="layers"?23:16)));
+const events=JSON.parse($("events").textContent);
+const days=[...new Set(events.map(e=>e.day))].reverse();
+for(const d of days)$("days").add(new Option(d,d));
+const snapshots=new Map(), entries=[];
+let state={};
+for(const e of events){
+  const changes=[];
+  for(const update of e.items){
+    const old=state[update.id];
+    const item={...old,...update};
+    state[item.id]=item;
+    const change=!old?"新增":old.status!==item.status?labels[old.status]+" → "+labels[item.status]:Object.keys(update).length===1?"领悟":"调整";
+    changes.push({item,change});
+  }
+  snapshots.set(e.day,Object.values(state).sort((x,y)=>Number(x.id)-Number(y.id)));
+  entries.push({day:e.day, note:e.note,changes});
+}
+let day=days[0], filter="all", selected, mode="map", items, active;
+const board=$("board"), nodes=$("nodes"), wires=$("lines");
+function locate(){
+  const [d,id]=location.hash.slice(1).split("/");
+  day=days.includes(d)?d:days[0];
+  selected=id;filter="all";mode=id==="log"?"log":"map";
+  render();
+}
+function remember(){
+  try{history.replaceState(null,"","#"+day+"/"+(mode==="log"?"log":selected))}catch(e){}
+}
+function render(){
+  items=snapshots.get(day);
+  active=items.filter(x=>filter==="all"||x.status===filter);
+  if(!active.length){filter="all";active=items}
+  if(!active.some(x=>x.id===selected))selected=active[0].id;
+  $("days").value=day;
+  $("overview").hidden=mode!=="map";
+  $("log").hidden=mode!=="log";
+  $("filters").hidden=mode!=="map";
+  $("showmap").setAttribute("aria-pressed",mode==="map");
+  $("showlog").setAttribute("aria-pressed",mode==="log");
+  $("subtitle").textContent=mode==="map"?"从证据核验到行动节奏，追踪每项判断的依据与边界。":"截至 "+day+" 的变更，选择条目回到当天总图。";
+  document.title="投资元能力图谱 · "+day+" · RSI Invest";
+  if(mode==="log"){drawLog();remember();return}
+  const updates=events.filter(e=>e.day===day);
+  $("note").textContent=updates.at(-1).note;
+  $("daytitle").textContent=day===days.at(-1)&&updates.length===1?"首次建档":"当日更新 · "+updates.length;
+  $("total").textContent=active.length;
+  $("totaltext").textContent=filter==="all"?"项元能力":labels[filter];
+  $("viewlabel").textContent=filter==="all"?"能力分布":labels[filter]+" · "+active.length+" 项";
+  $("filters").replaceChildren();
+  for(const k of ["all",...keys]){
+    const b=el("button",k), count=k==="all"?items.length:items.filter(i=>i.status===k).length;
+    b.setAttribute("aria-pressed",k===filter);
+    if(k!=="all")b.append(el("i","dot"));
+    b.append(k==="all"?"全部":labels[k],el("b","",count));
+    b.disabled=!count;
+    b.onclick=()=>{filter=k;render();$("filters").querySelector('[aria-pressed="true"]').focus({preventScroll:true})};
+    $("filters").append(b);
+  }
+  const ordered=[...items].sort((a,b)=>["live","open","tested"].indexOf(a.status)-["live","open","tested"].indexOf(b.status));
+  const rows=Math.ceil(items.length/2);
+  board.style.setProperty("--rows",Math.max(6,rows));
+  nodes.replaceChildren();
+  ordered.forEach((x,i)=>{
+    const right=i>=rows;
+    const b=el("button","node "+x.status);
+    b.id="ability"+x.id;b.dataset.id=x.id;
+    b.dataset.side=right?"right":"left";
+    b.style.gridArea=(i%rows+1)+" / "+(right?2:1);
+    b.append(el("b","",x.id),el("span","",x.title),el("i","dot"));
+    b.setAttribute("aria-label",x.id+" "+x.title+"，"+labels[x.status]);
+    b.title=x.question;
+    b.disabled=filter!=="all"&&filter!==x.status;
+    b.onclick=()=>select(x.id);
+    nodes.append(b);
+  });
+  select(selected);
+}
+function select(id){
+  const x=active.find(v=>v.id===id);
+  if(!x)return;
+  selected=id;
+  nodes.querySelectorAll(".node").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===id));
+  $("detail").className="card detail "+x.status;
+  $("number").textContent=id;
+  $("stage").textContent=x.title+" · "+labels[x.status];
+  $("evtitle").textContent=x.status==="open"?"为什么研究":"研究依据";
+  for(const k of ["question","method","evidence","limit"])$(k).textContent=x[k];
+  $("links").replaceChildren();
+  for(const s of x.sources){
+    const a=el("a","link",s.label);
+    a.href="https://github.com/ReadbytheBeach/rsi_invest/blob/main/"+s.path;
+    a.target="_blank";a.rel="noopener noreferrer";a.append(icon("external",14));$("links").append(a);
+  }
+  $("prev").disabled=$("next").disabled=active.length===1;
+  remember();draw();
+}
+function draw(){
+  if(mode==="log"&&!window.matchMedia("print").matches)return;
+  const r=board.getBoundingClientRect(),cx=r.width/2,cy=r.height/2;
+  const hub=board.querySelector(".hub").getBoundingClientRect().width/2;
+  if(!hub)return;
+  wires.replaceChildren();
+  const add=(tag,attrs)=>wires.append(svg(tag,attrs));
+  const circle=(radius,style)=>add("circle",{cx,cy,r:radius,fill:"none",...style});
+  for(const scale of [1.7,2.15,2.6])circle(hub*scale,{stroke:"#dfe8e5","stroke-width":.9,"stroke-dasharray":scale===2.15?"2 5":"none"});
+  circle(hub*1.27,{stroke:"#c2d5d1","stroke-width":1.25,"stroke-dasharray":"1 5"});
+  const bs=[...nodes.children];
+  for(const side of ["left","right"]){
+    const list=bs.filter(b=>b.dataset.side===side), dir=side==="left"?-1:1;
+    list.forEach((b,i)=>{
+      const box=b.getBoundingClientRect();
+      const a=(i-(list.length-1)/2)*Math.PI*.84/Math.max(list.length-1,1);
+      const startX=cx+dir*hub*1.14*Math.cos(a), startY=cy+hub*1.14*Math.sin(a);
+      const endX=(dir===1?box.left:box.right)-r.left, endY=box.top+box.height/2-r.top;
+      const bend=(endX-startX)*.50;
+      const on=b.dataset.id===selected;
+      const tone=getComputedStyle(b).getPropertyValue("--tone").trim();
+      const alpha=b.disabled ? 0.11 : on ? 1 : 0.58;
+      add("path",{d:"M"+startX+" "+startY+" C"+(startX+bend)+" "+startY+" "+(endX-bend)+" "+endY+" "+endX+" "+endY,
+        stroke:tone,opacity:alpha,fill:"none","stroke-width":on?2.6:1.35,"stroke-dasharray":b.classList.contains("open")?"4 4":"none"});
+      add("circle",{cx:startX,cy:startY,r:on?4.7:3,fill:tone,opacity:alpha});
+    });
+  }
+  circle(hub+4,{stroke:"#fff","stroke-width":5});
+  let angle=0;
+  for(const k of keys){
+    const n=items.filter(x=>x.status===k).length;
+    if(!n)continue;
+    const ring=hub+6, part=n/items.length*2*Math.PI*ring;
+    const tone=getComputedStyle(nodes.querySelector("."+k)).getPropertyValue("--tone").trim();
+    circle(ring,{transform:"rotate("+(angle-89)+" "+cx+" "+cy+")",stroke:tone,opacity:(filter==="all"||filter===k) ? 0.95 : 0.18,"stroke-width":3.5,"stroke-dasharray":Math.max(.2,part-3)+" "+(Math.PI*ring*2)});
+    angle+=n/items.length*360;
+  }
+}
+function drawLog(){
+  $("log").replaceChildren();
+  for(const row of entries.slice().reverse().filter(e=>e.day<=day)){
+    const article=el("article","entry"),text=el("div"),changes=el("div","changes");
+    for(const {item,change} of row.changes){
+      const b=el("button",item.status);
+      b.append(el("b","",item.id),item.title,el("small","",change));
+      b.onclick=()=>{day=row.day;filter="all";mode="map";selected=item.id;render();$("ability"+selected).focus()};
+      changes.append(b);
+    }
+    text.append(el("p","",row.note),changes);article.append(el("time","",row.day),text);$("log").append(article);
+  }
+}
+function step(dir){
+  const i=active.findIndex(x=>x.id===selected);
+  select(active[(i+dir+active.length)%active.length].id);
+}
+$("prev").onclick=()=>step(-1);$("next").onclick=()=>step(1);
+nodes.onkeydown=e=>{
+  if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))return;
+  e.preventDefault();step(["ArrowUp","ArrowLeft"].includes(e.key)?-1:1);$("ability"+selected).focus();
+};
+$("showmap").onclick=()=>{mode="map";render()};
+$("toLog").onclick=$("showlog").onclick=()=>{mode="log";render();window.scrollTo(0,0)};
+$("days").onchange=e=>{day=e.target.value;filter="all";render()};
+let saved=null;
+function preparePrint(){
+  if(!saved)saved={mode,filter,selected};
+  mode="map";filter="all";render();
+  $("hint").textContent=day+"  ·  "+keys.map(k=>labels[k]+" "+items.filter(x=>x.status===k).length).join("    ");
+  $("subtitle").textContent=$("hint").textContent;draw();
+}
+window.addEventListener("beforeprint",preparePrint);
+window.addEventListener("afterprint",()=>{
+  if(!saved)return;
+  ({mode,filter,selected}=saved);saved=null;
+  $("hint").textContent="选择节点，查看依据与局限";render();
+});
+$("print").onclick=()=>window.print();
+window.addEventListener("hashchange",locate);
+window.addEventListener("resize",draw);
+locate();
+if(window.ResizeObserver)new ResizeObserver(draw).observe(board);
+</script>
+</body>
+</html>
