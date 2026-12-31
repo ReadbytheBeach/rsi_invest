@@ -170,3 +170,12 @@ python3 -B -m unittest discover -s experiments/001 -p 'test_rag*.py' -v
 ### 沪深日终复验
 
 2026-12-31 起，[日终入口](nightly.py)在封存账本后调用[实验 003.1](../experiments/001/shadow003.py)。部署时同步这两个文件及 [daily.py](../experiments/001/daily.py)。复验只读副本，不联网。每日内部文件 `shadow003.json` 记录输入摘要与结果，重试时复用。只向日报、策略和休市复盘传递格式化文字，无新增公开账本字段或发布路径。旧输入变化时提示复核，旧报告不改。失败时打印异常类型、保留提示，正常出账。见[方案及局限](../experiments/003/README.md)。
+
+### 沪深扩大观察范围
+
+2026-12-31 起，[实验 004](../experiments/004/README.md)独立观察 199 只沪深股票。与模拟盘共用沪深交易日历。北交所暂停规则不变。盘后程序只写 `PAPER_CACHE/watch004`，日终入口仅读取按日期封存的结果。程序没有账户操作或交易接口。
+
+- 将 [screen.py](../experiments/004/screen.py)、[pool.json](../experiments/004/pool.json)、[quotes.py](../experiments/004/quotes.py)、[watch004.py](../experiments/004/watch004.py) 同步到运行目录的 `experiments/004`，保留 `experiments/001` 和新版 [nightly.py](nightly.py)。预建私有 `watch004` 目录。网络参数沿用原采集服务，保存在本地服务配置中。
+- [定时器](rsi-invest-watch.timer)和[服务](rsi-invest-watch.service)按 UTC+8 在 17:30 运行。请求开始、接收完成均须在 17:30 至 18:30 之间，18:30 起拒收。节假日不采集。2027-02-26 只做末次评价。错过窗口不追补。
+- 每个来源分批请求，每批最多 50 只。按日期保存私有响应、来源、时间和内容摘要。每日结果只创建一次，再读时复核摘要、名单版本、覆盖和筛选结果。资料缺失或异常时晚报注明，仍按原流程核算与发布。18:45 的日终准备和 19:00 发布不依赖观察任务成功。
+- 验收时使用[合成数据](../experiments/004/test_watch.py)和隔离目录，不向正式缓存写入测试快照。盘中启动应直接退出，无当日收盘记录。若暂停研究，只需停用这个定时器，保留历史快照。

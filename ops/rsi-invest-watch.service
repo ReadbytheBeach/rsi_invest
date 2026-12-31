@@ -1,0 +1,14 @@
+[Unit]
+Description=Observe the expanded equity sample after the close
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/.local/state/rsi-invest/service
+Environment=PAPER_CACHE=%h/.local/state/rsi-invest
+ExecStart=/usr/bin/python3 -B experiments/004/watch004.py
+TimeoutStartSec=100s
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=%h/.local/state/rsi-invest/watch004

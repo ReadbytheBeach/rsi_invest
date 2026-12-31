@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="753" viewBox="0 0 1120 753" role="img" aria-labelledby="title description">
+<title id="title">扩大观察范围后，入选股票表现如何？</title>
+<desc id="description">11 只股票保留在模拟范围。另加 199 只沪深股票做双源观察，其中 48 只分为 8 组重点观察，151 只用作背景。下图比较两个历史时段，正值表示入选股在次日开盘至收盘期间涨幅高于同组其他股票。</desc>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<g font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="34" y="39" fill="#006F63" font-size="17" text-anchor="start" font-weight="700">实验 004   /   沪深股票观察</text>
+<text x="1086" y="39" fill="#455F73" font-size="17" text-anchor="end" font-weight="400">样本范围与历史检验</text>
+<text x="34" y="87" fill="#142F43" font-size="33" text-anchor="start" font-weight="700">扩大观察范围后，入选股票表现如何？</text>
+<rect x="32" y="115" width="281" height="177" fill="#142F43" rx="12"/>
+<text x="54" y="151" fill="#C1E7E5" font-size="18" text-anchor="start" font-weight="700">原模拟范围</text>
+<text x="54" y="205" fill="#FFFFFF" font-size="37" text-anchor="start" font-weight="700">11 只</text>
+<text x="54" y="258" fill="#FFFFFF" font-size="18" text-anchor="start" font-weight="400">沪深 9 只  ·  港股通 2 只</text>
+<rect x="330" y="115" width="758" height="177" fill="#EDF6F3" rx="12"/>
+<text x="354" y="151" fill="#006F63" font-size="18" text-anchor="start" font-weight="700">新增沪深双源观察</text>
+<text x="354" y="205" fill="#142F43" font-size="37" text-anchor="start" font-weight="700">199 只</text>
+<line x1="563" y1="150" x2="563" y2="202" stroke="#92BEB8" stroke-width="2"/>
+<line x1="563" y1="150" x2="585" y2="150" stroke="#92BEB8" stroke-width="2"/>
+<text x="604" y="158" fill="#006F63" font-size="23" text-anchor="start" font-weight="700">48 只</text>
+<text x="709" y="157" fill="#142F43" font-size="19" text-anchor="start" font-weight="400">分成 8 组重点观察</text>
+<line x1="563" y1="202" x2="585" y2="202" stroke="#92BEB8" stroke-width="2"/>
+<text x="604" y="210" fill="#006F63" font-size="23" text-anchor="start" font-weight="700">151 只</text>
+<text x="709" y="209" fill="#142F43" font-size="19" text-anchor="start" font-weight="400">用作市场背景</text>
+<line x1="354" y1="229" x2="1064" y2="229" stroke="#C3DDD7" stroke-width="1"/>
+<text x="354" y="267" fill="#142F43" font-size="18" text-anchor="start" font-weight="400">每天每组最多选 1 只，合计最多 5 只。</text>
+<text x="1064" y="267" fill="#006F63" font-size="18" text-anchor="end" font-weight="700">新增观察股不参与模拟委托</text>
+<text x="34" y="346" fill="#142F43" font-size="24" text-anchor="start" font-weight="700">入选股与同组其他股票的次日表现</text>
+<text x="1086" y="344" fill="#455F73" font-size="16" text-anchor="end" font-weight="400">单位为基点（bp）   ·   1 bp = 0.01 个百分点</text>
+<text x="34" y="383" fill="#455F73" font-size="17" text-anchor="start" font-weight="400">用下一交易日开盘至收盘的收益率，计算入选股减去同组其他股票等权平均值的差，再按信号日等权汇总。</text>
+<line x1="32" y1="405" x2="1088" y2="405" stroke="#D3E0E6" stroke-width="1"/>
+<text x="43" y="439" fill="#142F43" font-size="17" text-anchor="start" font-weight="700">检验期与信号日</text>
+<text x="309" y="439" fill="#142F43" font-size="17" text-anchor="middle" font-weight="700">入选 / 配对</text>
+<text x="442" y="439" fill="#142F43" font-size="17" text-anchor="middle" font-weight="700">超额为正</text>
+<text x="587" y="439" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">入选股落后</text>
+<text x="755" y="439" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">入选股领先</text>
+<text x="965" y="439" fill="#142F43" font-size="17" text-anchor="middle" font-weight="700">均值与 95% 区间</text>
+<rect x="32" y="456" width="1056" height="83" fill="#F2F7F9" rx="0"/>
+<line x1="32" y1="622" x2="1088" y2="622" stroke="#D3E0E6" stroke-width="1"/>
+<line x1="521.0" y1="456" x2="521.0" y2="622" stroke="#D3E0E6" stroke-width="1"/>
+<text x="521.0" y="647" fill="#455F73" font-size="15" text-anchor="middle" font-weight="400">-40</text>
+<line x1="596.0" y1="456" x2="596.0" y2="622" stroke="#D3E0E6" stroke-width="1"/>
+<text x="596.0" y="647" fill="#455F73" font-size="15" text-anchor="middle" font-weight="400">-20</text>
+<line x1="671.0" y1="456" x2="671.0" y2="622" stroke="#142F43" stroke-width="2"/>
+<text x="671.0" y="647" fill="#455F73" font-size="15" text-anchor="middle" font-weight="400">0</text>
+<line x1="746.0" y1="456" x2="746.0" y2="622" stroke="#D3E0E6" stroke-width="1"/>
+<text x="746.0" y="647" fill="#455F73" font-size="15" text-anchor="middle" font-weight="400">+20</text>
+<line x1="821.0" y1="456" x2="821.0" y2="622" stroke="#D3E0E6" stroke-width="1"/>
+<text x="821.0" y="647" fill="#455F73" font-size="15" text-anchor="middle" font-weight="400">+40</text>
+<text x="43" y="494" fill="#006F63" font-size="17" text-anchor="start" font-weight="700">2024–2025 年</text>
+<text x="43" y="519" fill="#455F73" font-size="15" text-anchor="start" font-weight="400">有评分的信号日 404 天</text>
+<text x="309" y="494" fill="#142F43" font-size="18" text-anchor="middle" font-weight="700">1,221 次</text>
+<text x="309" y="519" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">1,216 对</text>
+<text x="442" y="494" fill="#142F43" font-size="18" text-anchor="middle" font-weight="700">197 天</text>
+<text x="442" y="519" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">48.8%</text>
+<line x1="634.55" y1="497" x2="738.31" y2="497" stroke="#006F63" stroke-width="4"/>
+<line x1="634.55" y1="488" x2="634.55" y2="506" stroke="#006F63" stroke-width="2.5"/>
+<line x1="738.31" y1="488" x2="738.31" y2="506" stroke="#006F63" stroke-width="2.5"/>
+<circle cx="685.87" cy="497" r="8" fill="#006F63" stroke="#FFFFFF" stroke-width="2"/>
+<text x="965" y="494" fill="#006F63" font-size="21" text-anchor="middle" font-weight="700">+3.97 bp</text>
+<text x="965" y="519" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">[-9.72, +17.95]</text>
+<text x="43" y="577" fill="#375798" font-size="17" text-anchor="start" font-weight="700">2026 年至 12 月 25 日</text>
+<text x="43" y="602" fill="#455F73" font-size="15" text-anchor="start" font-weight="400">有评分的信号日 204 天</text>
+<text x="309" y="577" fill="#142F43" font-size="18" text-anchor="middle" font-weight="700">614 次</text>
+<text x="309" y="602" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">613 对</text>
+<text x="442" y="577" fill="#142F43" font-size="18" text-anchor="middle" font-weight="700">100 天</text>
+<text x="442" y="602" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">49.0%</text>
+<line x1="546.87" y1="580" x2="754.09" y2="580" stroke="#375798" stroke-width="4"/>
+<line x1="546.87" y1="571" x2="546.87" y2="589" stroke="#375798" stroke-width="2.5"/>
+<line x1="754.09" y1="571" x2="754.09" y2="589" stroke="#375798" stroke-width="2.5"/>
+<circle cx="649.04" cy="580" r="8" fill="#375798" stroke="#FFFFFF" stroke-width="2"/>
+<text x="965" y="577" fill="#375798" font-size="21" text-anchor="middle" font-weight="700">-5.86 bp</text>
+<text x="965" y="602" fill="#455F73" font-size="16" text-anchor="middle" font-weight="400">[-33.10, +22.16]</text>
+<circle cx="44" cy="675" r="8" fill="#142F43" stroke="#FFFFFF" stroke-width="2"/>
+<text x="62" y="681" fill="#455F73" font-size="16" text-anchor="start" font-weight="400">日均超额收益</text>
+<line x1="227" y1="675" x2="263" y2="675" stroke="#142F43" stroke-width="3"/>
+<line x1="227" y1="668" x2="227" y2="682" stroke="#142F43" stroke-width="2"/>
+<line x1="263" y1="668" x2="263" y2="682" stroke="#142F43" stroke-width="2"/>
+<text x="277" y="681" fill="#455F73" font-size="16" text-anchor="start" font-weight="400">按 20 个交易日分块估计的 95% 区间</text>
+<text x="1086" y="681" fill="#455F73" font-size="16" text-anchor="end" font-weight="400">区间包含零时，领先或落后的方向仍不确定。</text>
+<text x="34" y="725" fill="#142F43" font-size="18" text-anchor="start" font-weight="700">历史检验未扣交易费用，组内收益差不代表模拟账户的交易收益。</text>
+</g></svg>

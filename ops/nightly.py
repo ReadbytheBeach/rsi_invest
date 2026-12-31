@@ -12,6 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"experiments/001"))
+sys.path.append(str(ROOT/"experiments/004"))
 import brief
 import daily
 import fetch
@@ -133,6 +134,19 @@ def shadow_note(row, history, folder):
         return SHADOW_UNAVAILABLE
 
 
+def watch_note(day):
+    """日终可选观察，只读独立定时器产物，无网络和交易依赖。"""
+    try:
+        import watch004
+        note = watch004.note(CACHE, day)
+        if any(key in note.encode() for key in PRIVATE_MARKERS):
+            raise ValueError("观察摘要不可用")
+        return note
+    except Exception as error:
+        print("Watch 004 unavailable:", type(error).__name__, file=sys.stderr)
+        return "扩大观察范围的资料暂不可用。模拟账本照常核算。"
+
+
 def execute(day, mode, now, prepare_only=False):
     days = CACHE / "days"
     folder = days / day
@@ -177,6 +191,8 @@ def execute(day, mode, now, prepare_only=False):
     shadow = shadow_note(row, history, folder) if mode != "seed" and day >= "2026-12-31" else ""
     if day >= daily.START:
         add_review(row, history, folder, latest=latest)
+    if mode != "seed" and day >= "2026-12-31":
+        shadow = "\n\n".join(filter(None, (shadow, watch_note(day))))
     live = daily.render(row, history, folder, shadow_note=shadow)
     if latest:
         daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))

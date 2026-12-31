@@ -1,0 +1,19 @@
+{
+  "data_sha256": "a634bb8461849864afae09ec8cfd93033b8373e2447684ee8ec6658c3dab1fdd",
+  "periods": {
+    "2024-25": {
+      "available": 96515,
+      "conflict": 558,
+      "invalid": 28,
+      "matched": 95705,
+      "missing": 224
+    },
+    "2026": {
+      "available": 47362,
+      "conflict": 77,
+      "invalid": 28,
+      "matched": 47217,
+      "missing": 40
+    }
+  }
+}

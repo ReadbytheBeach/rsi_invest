@@ -1,0 +1,11 @@
+[Unit]
+Description=Check the observation list at 17:30 before the paper report
+
+[Timer]
+OnCalendar=2026-12-31 17:30:00 Asia/Singapore
+OnCalendar=Mon..Fri 2027-01,02-* 17:30:00 Asia/Singapore
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target
