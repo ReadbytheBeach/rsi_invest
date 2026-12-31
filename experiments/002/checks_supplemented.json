@@ -1,0 +1,156 @@
+{
+  "sample_size": {
+    "A": 100,
+    "B": 100
+  },
+  "note": "日历取样本双源日期并集。缺失按单边和双边分列，含无量或停牌。仅核对同日开盘到分，差异按股票及前五个集中日计数。两端可能共享上游，不能验证实际成交。",
+  "reference": "tencent_plus_sina",
+  "2024": {
+    "A": {
+      "days": 485,
+      "paired": 48358,
+      "yahoo_missing": 66,
+      "both_missing": 76,
+      "differences": 207,
+      "affected_days": 80,
+      "peak_days": [
+        [
+          "2025-05-23",
+          99
+        ],
+        [
+          "2025-01-16",
+          30
+        ],
+        [
+          "2024-01-02",
+          1
+        ],
+        [
+          "2024-01-03",
+          1
+        ],
+        [
+          "2024-01-04",
+          1
+        ]
+      ],
+      "affected_stocks": 99,
+      "reference_missing": 0
+    },
+    "B": {
+      "days": 485,
+      "paired": 47933,
+      "yahoo_missing": 306,
+      "both_missing": 261,
+      "differences": 216,
+      "affected_days": 80,
+      "peak_days": [
+        [
+          "2025-05-23",
+          96
+        ],
+        [
+          "2025-01-16",
+          42
+        ],
+        [
+          "2024-01-02",
+          1
+        ],
+        [
+          "2024-01-03",
+          1
+        ],
+        [
+          "2024-01-04",
+          1
+        ]
+      ],
+      "affected_stocks": 98,
+      "reference_missing": 0
+    },
+    "all": {
+      "days": 485,
+      "paired": 96291,
+      "yahoo_missing": 372,
+      "both_missing": 337,
+      "differences": 423,
+      "affected_days": 80,
+      "peak_days": [
+        [
+          "2025-05-23",
+          195
+        ],
+        [
+          "2025-01-16",
+          72
+        ],
+        [
+          "2024-01-02",
+          2
+        ],
+        [
+          "2024-01-03",
+          2
+        ],
+        [
+          "2024-01-04",
+          2
+        ]
+      ],
+      "affected_stocks": 197,
+      "reference_missing": 0
+    }
+  },
+  "2026": {
+    "A": {
+      "days": 238,
+      "paired": 23792,
+      "yahoo_missing": 0,
+      "both_missing": 8,
+      "differences": 33,
+      "affected_days": 1,
+      "peak_days": [
+        [
+          "2026-03-13",
+          33
+        ]
+      ],
+      "affected_stocks": 33,
+      "reference_missing": 0
+    },
+    "B": {
+      "days": 238,
+      "paired": 23530,
+      "yahoo_missing": 0,
+      "both_missing": 270,
+      "differences": 43,
+      "affected_days": 1,
+      "peak_days": [
+        [
+          "2026-03-13",
+          43
+        ]
+      ],
+      "affected_stocks": 43,
+      "reference_missing": 0
+    },
+    "all": {
+      "days": 238,
+      "paired": 47322,
+      "yahoo_missing": 0,
+      "both_missing": 278,
+      "differences": 76,
+      "affected_days": 1,
+      "peak_days": [
+        [
+          "2026-03-13",
+          76
+        ]
+      ],
+      "affected_stocks": 76,
+      "reference_missing": 0
+    }
+  }
+}

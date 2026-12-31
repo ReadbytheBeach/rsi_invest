@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="708" viewBox="0 0 1100 708" role="img" aria-labelledby="title desc">
+<title id="title">换一批股票，原有模型还能用吗？</title>
+<desc id="desc">冻结图模型减去只看个股模型的 Brier 分数。负值表示图模型的预测误差更小。每组每期按日等权汇总，横线表示按 20 个交易日分块估计的区间。</desc>
+<rect width="1100" height="708" fill="#fff"/>
+<g font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="36" y="39" font-size="16" fill="#006F68" text-anchor="start" font-weight="700">实验 002   /   沪深股票   /   跨股票历史检验</text>
+<text x="1064" y="39" font-size="16" fill="#486173" text-anchor="end" font-weight="400">A、B 两组各预选 100 只，另保留 93 只</text>
+<text x="36" y="89" font-size="33" fill="#152F43" text-anchor="start" font-weight="700">换一批股票，原有模型还能用吗？</text>
+<text x="36" y="126" font-size="19" fill="#486173" text-anchor="start" font-weight="400">Brier 分数越低，概率预测误差越小。下图用冻结图模型的分数减去只看个股模型的分数。</text>
+<line x1="36" y1="152" x2="1064" y2="152" stroke="#D4E0E5" stroke-width="1"/>
+<text x="36" y="188" font-size="18" fill="#152F43" text-anchor="start" font-weight="700">分组与检验期</text>
+<text x="433" y="188" font-size="17" fill="#152F43" text-anchor="middle" font-weight="700">负值 · 图模型更好</text>
+<text x="647" y="188" font-size="17" fill="#152F43" text-anchor="middle" font-weight="700">正值 · 个股模型更好</text>
+<text x="928" y="188" font-size="18" fill="#152F43" text-anchor="middle" font-weight="700">日等权差值与区间</text>
+<rect x="26" y="205" width="1048" height="80" fill="#F3F7F9"/>
+<rect x="26" y="365" width="1048" height="80" fill="#F3F7F9"/>
+<line x1="36" y1="365" x2="1064" y2="365" stroke="#D4E0E5" stroke-width="1"/>
+<line x1="332.0" y1="205" x2="332.0" y2="525" stroke="#D4E0E5" stroke-width="1"/>
+<text x="332.0" y="551" font-size="16" fill="#486173" text-anchor="middle" font-weight="400">-0.0012</text>
+<line x1="436.0" y1="205" x2="436.0" y2="525" stroke="#D4E0E5" stroke-width="1"/>
+<text x="436.0" y="551" font-size="16" fill="#486173" text-anchor="middle" font-weight="400">-0.0006</text>
+<line x1="540.0" y1="205" x2="540.0" y2="525" stroke="#152F43" stroke-width="2"/>
+<text x="540.0" y="551" font-size="16" fill="#152F43" text-anchor="middle" font-weight="700">0</text>
+<line x1="644.0" y1="205" x2="644.0" y2="525" stroke="#D4E0E5" stroke-width="1"/>
+<text x="644.0" y="551" font-size="16" fill="#486173" text-anchor="middle" font-weight="400">+0.0006</text>
+<line x1="748.0" y1="205" x2="748.0" y2="525" stroke="#D4E0E5" stroke-width="1"/>
+<text x="748.0" y="551" font-size="16" fill="#486173" text-anchor="middle" font-weight="400">+0.0012</text>
+<text x="36" y="252" font-size="21" fill="#006F68" text-anchor="start" font-weight="700">A 组</text>
+<text x="103" y="239" font-size="18" fill="#152F43" text-anchor="start" font-weight="700">2024–2025 年</text>
+<text x="103" y="266" font-size="16" fill="#486173" text-anchor="start" font-weight="400">100 只 · 440 日 · 43,710 对</text>
+<line x1="456.14" y1="245" x2="714.55" y2="245" stroke="#006F68" stroke-width="4"/>
+<line x1="456.14" y1="236" x2="456.14" y2="254" stroke="#006F68" stroke-width="2.5"/>
+<line x1="714.55" y1="236" x2="714.55" y2="254" stroke="#006F68" stroke-width="2.5"/>
+<circle cx="580.55" cy="245" r="8" fill="#006F68" stroke="white" stroke-width="2"/>
+<text x="928" y="241" font-size="22" fill="#006F68" text-anchor="middle" font-weight="700">+0.000234</text>
+<text x="928" y="267" font-size="17" fill="#486173" text-anchor="middle" font-weight="400">[-0.000484, +0.001007]</text>
+<text x="36" y="332" font-size="21" fill="#006F68" text-anchor="start" font-weight="700">A 组</text>
+<text x="103" y="319" font-size="18" fill="#152F43" text-anchor="start" font-weight="700">2026 年至 12 月 25 日</text>
+<text x="103" y="346" font-size="16" fill="#486173" text-anchor="start" font-weight="400">100 只 · 236 日 · 23,584 对</text>
+<line x1="526.98" y1="325" x2="731.8" y2="325" stroke="#006F68" stroke-width="4"/>
+<line x1="526.98" y1="316" x2="526.98" y2="334" stroke="#006F68" stroke-width="2.5"/>
+<line x1="731.8" y1="316" x2="731.8" y2="334" stroke="#006F68" stroke-width="2.5"/>
+<circle cx="622.81" cy="325" r="8" fill="#006F68" stroke="white" stroke-width="2"/>
+<text x="928" y="321" font-size="22" fill="#006F68" text-anchor="middle" font-weight="700">+0.000478</text>
+<text x="928" y="347" font-size="17" fill="#486173" text-anchor="middle" font-weight="400">[-0.000075, +0.001107]</text>
+<text x="36" y="412" font-size="21" fill="#4655A5" text-anchor="start" font-weight="700">B 组</text>
+<text x="103" y="399" font-size="18" fill="#152F43" text-anchor="start" font-weight="700">2024–2025 年</text>
+<text x="103" y="426" font-size="16" fill="#486173" text-anchor="start" font-weight="400">99 只 · 440 日 · 43,333 对</text>
+<line x1="462.05" y1="405" x2="698.43" y2="405" stroke="#4655A5" stroke-width="4"/>
+<line x1="462.05" y1="396" x2="462.05" y2="414" stroke="#4655A5" stroke-width="2.5"/>
+<line x1="698.43" y1="396" x2="698.43" y2="414" stroke="#4655A5" stroke-width="2.5"/>
+<circle cx="576.01" cy="405" r="8" fill="#4655A5" stroke="white" stroke-width="2"/>
+<text x="928" y="401" font-size="22" fill="#4655A5" text-anchor="middle" font-weight="700">+0.000208</text>
+<text x="928" y="427" font-size="17" fill="#486173" text-anchor="middle" font-weight="400">[-0.000450, +0.000914]</text>
+<text x="36" y="492" font-size="21" fill="#4655A5" text-anchor="start" font-weight="700">B 组</text>
+<text x="103" y="479" font-size="18" fill="#152F43" text-anchor="start" font-weight="700">2026 年至 12 月 25 日</text>
+<text x="103" y="506" font-size="16" fill="#486173" text-anchor="start" font-weight="400">99 只 · 236 日 · 23,309 对</text>
+<line x1="492.3" y1="485" x2="705.84" y2="485" stroke="#4655A5" stroke-width="4"/>
+<line x1="492.3" y1="476" x2="492.3" y2="494" stroke="#4655A5" stroke-width="2.5"/>
+<line x1="705.84" y1="476" x2="705.84" y2="494" stroke="#4655A5" stroke-width="2.5"/>
+<circle cx="602.17" cy="485" r="8" fill="#4655A5" stroke="white" stroke-width="2"/>
+<text x="928" y="481" font-size="22" fill="#4655A5" text-anchor="middle" font-weight="700">+0.000359</text>
+<text x="928" y="507" font-size="17" fill="#486173" text-anchor="middle" font-weight="400">[-0.000275, +0.000957]</text>
+<circle cx="45" cy="586" r="8" fill="#152F43" stroke="white" stroke-width="2"/>
+<text x="64" y="592" font-size="16" fill="#486173" text-anchor="start" font-weight="400">同股同日配对，先按股票等权，再按日期等权</text>
+<line x1="497" y1="586" x2="535" y2="586" stroke="#152F43" stroke-width="3"/>
+<line x1="497" y1="579" x2="497" y2="593" stroke="#152F43" stroke-width="2"/>
+<line x1="535" y1="579" x2="535" y2="593" stroke="#152F43" stroke-width="2"/>
+<text x="548" y="592" font-size="16" fill="#486173" text-anchor="start" font-weight="400">20 个交易日分块重采样的 95% 区间</text>
+<line x1="826" y1="574" x2="826" y2="598" stroke="#152F43" stroke-width="2"/>
+<text x="840" y="592" font-size="16" fill="#486173" text-anchor="start" font-weight="400">零线表示两种模型误差相同</text>
+<rect x="26" y="619" width="1048" height="64" rx="8" fill="#102F43"/>
+<text x="47" y="659" font-size="21" fill="#C5F4E7" text-anchor="start" font-weight="700">4 个区间中有 4 个包含零</text>
+<text x="1052" y="657" font-size="17" fill="#FFFFFF" text-anchor="end" font-weight="400">包含零时，优劣方向仍有不确定性。这里只比较预测误差，未评估交易收益。</text>
+</g></svg>

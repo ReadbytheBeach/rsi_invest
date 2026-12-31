@@ -156,7 +156,9 @@ def mask_labels(row, days, matched):
     return result
 
 
-def evaluate(cache, upstream_dir, confirm=False):
+def evaluate(cache, upstream_dir, confirm=False, supplement=False):
+    if supplement and not confirm:
+        raise ValueError("补查只能用于双来源核对")
     groups = json.loads((cache / "groups.json").read_bytes())
     validate_groups(groups)
     pairs = load_models()
@@ -184,6 +186,8 @@ def evaluate(cache, upstream_dir, confirm=False):
         "reserve": len(groups["reserve"]),
     }
     summary["label_check"] = "both_sources" if confirm else "primary"
+    if supplement:
+        summary["label_check"] = "both_sources_supplemented"
     for key in ("A", "B"):
         rows, missing = [], []
         for code in groups[key]:
@@ -197,10 +201,9 @@ def evaluate(cache, upstream_dir, confirm=False):
             close, op = align(calendar, data)
             row = observations(pairs, close, op, upstream)
             if confirm:
-                row = mask_labels(row, calendar, crosscheck.matched_days(cache, code))
+                row = mask_labels(row, calendar, crosscheck.matched_days(cache, code, supplement))
                 for start, _ in crosscheck.PERIODS:
-                    name = ("sh" if code.endswith(".SS") else "sz") + code[:6]
-                    path = cache / "qq" / f"{name}-{start[:4]}.json"
+                    path = crosscheck.audit_file(cache, code, start, supplement)
                     fingerprint.update(
                         (digest(path.read_bytes()) if path.exists() else "missing").encode()
                     )
@@ -225,10 +228,11 @@ if __name__ == "__main__":
     parser.add_argument(
         "--confirm", action="store_true", help="只评价两次开盘都通过跨来源核对的方向"
     )
+    parser.add_argument("--supplement", action="store_true", help="与 --confirm 一起运行补查")
     args = parser.parse_args()
     print(
         json.dumps(
-            evaluate(args.cache, args.upstream, args.confirm),
+            evaluate(args.cache, args.upstream, args.confirm, args.supplement),
             ensure_ascii=False,
             indent=2,
             allow_nan=False,

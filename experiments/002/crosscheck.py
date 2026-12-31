@@ -71,7 +71,7 @@ def tencent(root, code, start, end, collect):
     path = root / "qq" / f"{symbol}-{start[:4]}.json"
     if path.exists():
         raw = path.read_bytes()
-    elif collect:
+    elif collect and not (code == "600837.SS" and start >= "2025-03-04"):
         time.sleep(0.6)
         url = URL + f"{symbol},day,{start},{end},640,"
         with urlopen(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=20) as response:
@@ -97,15 +97,41 @@ def tencent(root, code, start, end, collect):
     return result
 
 
-def matched_days(root, code):
+def sina(raw):
+    rows = json.loads(raw)
+    days = [date.fromisoformat(r["day"]).isoformat() for r in rows]
+    start, end = PERIODS[-1]
+    if not days or days != sorted(set(days)) or days[0] > start or days[-1] < end:
+        raise ValueError("新浪日期顺序或覆盖范围有误")
+    return {
+        day: cents(r["open"], r["volume"])
+        for day, r in zip(days, rows, strict=True)
+        if start <= day <= end
+    }
+
+
+def audit_file(root, code, start, supplement):
+    symbol = ("sh" if code.endswith(".SS") else "sz") + code[:6]
+    path = root / "qq" / f"{symbol}-{start[:4]}.json"
+    if supplement and start == PERIODS[-1][0] and not path.exists():
+        return root / "sina" / path.name
+    return path
+
+
+def alternate(root, code, start, end, collect, supplement):
+    path = audit_file(root, code, start, supplement)
+    if path.parent.name == "sina":
+        return sina(path.read_bytes()) if path.exists() else {}
+    return tencent(root, code, start, end, collect)
+
+
+def matched_days(root, code, supplement=False):
     """只用于标签过滤。缺少某一端的成交价时，不给出通过标记。"""
     primary = yahoo(root, code)
     result = set()
     for start, end in PERIODS:
-        alternate = tencent(root, code, start, end, False)
-        result.update(
-            day for day, op in alternate.items() if op is not None and primary.get(day) == op
-        )
+        ref = alternate(root, code, start, end, False, supplement)
+        result.update(day for day, op in ref.items() if op is not None and primary.get(day) == op)
     return result
 
 
@@ -136,7 +162,9 @@ def summary(pairs, calendar):
     )
 
 
-def check(root, collect=False, full=False):
+def check(root, collect=False, full=False, supplement=False):
+    if collect and supplement:
+        raise ValueError("补查只读已固定的缓存")
     groups = json.loads((root / "groups.json").read_bytes())
     size = 100 if full else 5
     sample = {k: groups[k][:size] for k in ("A", "B")}
@@ -146,11 +174,12 @@ def check(root, collect=False, full=False):
     prices = {s: yahoo(root, s) for s in codes}
     out = {
         "sample": sample,
+        "reference": "tencent_plus_sina" if supplement else "tencent",
         "note": "日历取样本双源日期并集。缺失按单边和双边分列，含无量或停牌。"
         "仅核对同日开盘到分，差异按股票及前五个集中日计数。两端可能共享上游，不能验证实际成交。",
     }
     for start, end in PERIODS:
-        pairs = {s: (prices[s], tencent(root, s, start, end, collect)) for s in codes}
+        pairs = {s: (prices[s], alternate(root, s, start, end, collect, supplement)) for s in codes}
         days = {
             d for pair in pairs.values() for values in pair for d in values if start <= d <= end
         }
@@ -161,10 +190,29 @@ def check(root, collect=False, full=False):
     return out
 
 
+def aggregate(report):
+    public = {"sample_size": {k: len(v) for k, v in report["sample"].items()}}
+    for field in ("note", "reference"):
+        public[field] = report[field]
+    for start, _ in PERIODS:
+        period = public[start[:4]] = {}
+        for key, row in report[start[:4]].items():
+            values = dict(row)
+            values["affected_stocks"] = len(values.pop("by_stock"))
+            values["reference_missing"] = values.pop("qq_missing")
+            period[key] = values
+    return public
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cache", type=Path)
     parser.add_argument("--full", action="store_true", help="核对全部 200 只，默认只看每组前五只")
     parser.add_argument("--collect", action="store_true", help="逐份获取尚未缓存的腾讯日线")
+    parser.add_argument(
+        "--supplement", action="store_true", help="只对缺整份对照的 2026 年样本使用新浪"
+    )
+    parser.add_argument("--aggregate", action="store_true", help="仅输出分组计数")
     args = parser.parse_args()
-    print(json.dumps(check(args.cache, args.collect, args.full), ensure_ascii=False, indent=2))
+    result = check(args.cache, args.collect, args.full, args.supplement)
+    print(json.dumps(aggregate(result) if args.aggregate else result, ensure_ascii=False, indent=2))

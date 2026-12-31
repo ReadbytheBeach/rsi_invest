@@ -1,6 +1,8 @@
 """使用合成样本测试迁移与评分，不运行行情下载。"""
 
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 import numpy as np
@@ -107,6 +109,43 @@ class TransferTests(unittest.TestCase):
         np.testing.assert_equal(values, np.ones((3, 3)))
         np.testing.assert_equal(labels[:, :2], values[:, :2])
         np.testing.assert_equal(labels[:, 2], [1, np.nan, np.nan])
+
+    def test_supplement_never_replaces_a_file_or_a_disputed_day(self):
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / "qq").mkdir()
+            (root / "sina").mkdir()
+            rows = [
+                dict(day=day, open=price, volume=100)
+                for day, price in [("2025-12-31", 1), ("2026-12-25", 4), ("2026-12-28", 5)]
+            ]
+            path = root / "sina" / "sh600000-2026.json"
+            path.write_text(json.dumps(rows))
+            args = (root, "600000.SS", *crosscheck.PERIODS[-1], False)
+            self.assertEqual(crosscheck.alternate(*args, False), {})
+            self.assertEqual(crosscheck.alternate(*args, True), {"2026-12-25": 400})
+            self.assertEqual(
+                crosscheck.audit_file(root, args[1], "2024-01-01", True).parent.name, "qq"
+            )
+            qq = {"data": {"sh600000": {"day": [["2026-12-25", 3, 3, 3, 3, 100]]}}}
+            (root / "qq" / path.name).write_text(json.dumps(qq))
+            with patch.object(crosscheck, "yahoo", return_value={"2026-12-25": 400}):
+                self.assertEqual(crosscheck.matched_days(root, args[1], True), set())
+            with self.assertRaises(ValueError):
+                crosscheck.sina(json.dumps(rows[::-1]))
+            with self.assertRaises(ValueError):
+                tr.evaluate(root, root, supplement=True)
+
+    def test_published_counts_retain_missing_and_disputed_separately(self):
+        stats = crosscheck.summary({"stock1": ({"d": 3, "e": 2}, {"d": 4})}, {"d", "e"})
+        original = dict(sample={"A": ["stock1"]}, reference="tencent", note="test")
+        for start, _ in crosscheck.PERIODS:
+            original[start[:4]] = {"A": stats}
+        public = crosscheck.aggregate(original)
+        self.assertNotIn("stock1", json.dumps(public))
+        self.assertEqual(public["2026"]["A"]["affected_stocks"], 1)
+        self.assertEqual(public["2026"]["A"]["reference_missing"], 1)
+        self.assertEqual(stats["by_stock"], {"stock1": 1})
 
     def test_cross_source_counts(self):
         self.assertIsNone(crosscheck.cents(12, 0))
