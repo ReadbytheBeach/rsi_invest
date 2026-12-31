@@ -5,6 +5,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+from statistics import mean
 import sys
 import tempfile
 
@@ -118,6 +119,56 @@ def follow(previous, current):
     return screen.score(previous["plan"], current["data"]["bars"])
 
 
+# 2026-12-31 收盘后核验，来源与业务边界见 ai-pharma.md。仅读取筛选结果。
+DRUG_RESEARCH = {
+    "600196.SS": "复宏汉霖 HLX3901 · I 期首例给药",
+    "000963.SZ": "HDM1013 · 临床试验申报前开发",
+    "600276.SS": "AI 药物发现平台应用",
+    "000661.SZ": "AI 早期药物研发应用",
+}
+SERVICES = ("300347.SZ", "002821.SZ")
+
+
+def pharma_note(packet):
+    """固定展示重点股。组间比较只用六只完整的同日行情。"""
+    bars = packet["data"]["bars"]
+    picked = {p["code"] for p in packet["plan"]["picks"]}
+    moves = screen.returns({s: bars[s] for s in (*DRUG_RESEARCH, *SERVICES) if s in bars})
+
+    def change(s):
+        return f"{float(moves[s]):+.2%}" if s in moves else "缺数据"
+
+    lines = [
+        "### [AI 药物研发](../experiments/004/ai-pharma.md) · 医药组重点",
+        "",
+        "研发依据核验于 2026-12-31。日内涨幅按开盘到收盘计算，固定展示不增加模拟委托。",
+        "",
+        "| 重点公司 | 已披露的研发进展 | 日内涨幅 | 全池筛选 |",
+        "|---|---|---:|---|",
+    ]
+    for code, evidence in DRUG_RESEARCH.items():
+        status = "入选" if code in picked else "未入选"
+        if code not in moves:
+            status = "未评价"
+        elif packet["asof"][:10] == str(LAST):
+            status = "期末停选"
+        lines.append(
+            f"| {code[:6]} {screen.NAMES[code]} | {evidence} | {change(code)} | {status} |"
+        )
+    refs = "、".join(f"{screen.NAMES[s]} {change(s)}" for s in SERVICES)
+    if len(moves) == len(DRUG_RESEARCH) + len(SERVICES):
+        research = float(mean(moves[s] for s in DRUG_RESEARCH))
+        services = float(mean(moves[s] for s in SERVICES))
+        result = (
+            f"研发组等权 {research:+.2%}，服务组等权 {services:+.2%}，"
+            f"组间差额 {(research - services) * 100:+.2f} 个百分点。股价差异不能归因于 AI。"
+        )
+    else:
+        result = "数据不足，跳过组间比较。"
+    lines.extend(["", f"研发服务参照为{refs}。{result}"])
+    return "\n".join(lines)
+
+
 def note(cache, day):
     """报告只读截至指定日期的独立封存包；缺少上一交易日不顺延。"""
     asof = date.fromisoformat(day)
@@ -193,6 +244,8 @@ def note(cache, day):
         if daily
         else "尚无可评分的前瞻结果。未扣交易费用，不能据此判断盈利。"
     )
+    if sessions[-1] == asof and current and current["plan"]["valid"] >= screen.MINIMUM:
+        rows.extend(["", pharma_note(current)])
     return "\n".join(rows)
 
 

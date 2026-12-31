@@ -111,6 +111,51 @@ class Watch(unittest.TestCase):
             self.assertLessEqual(period["scored"], period["selected"])
             self.assertLessEqual(period["positive"], period["days"])
 
+    def test_pharma_panel_shows_all_four_even_on_an_empty_list(self):
+        packet, _ = self.run_day(rows=data(up=False))
+        before = watch.digest(packet)
+        self.assertFalse(packet["plan"]["picks"])
+        self.assertEqual(
+            set(watch.DRUG_RESEARCH) | set(watch.SERVICES), set(screen.GROUPS["医药研发参照"])
+        )
+        self.assertEqual((len(watch.DRUG_RESEARCH), len(watch.SERVICES)), (4, 2))
+        text = watch.note(self.cache, "2026-12-31")
+        self.assertIn("AI 药物研发", text)
+        self.assertIn("HLX3901", text)
+        self.assertIn("HDM1013", text)
+        for code in watch.DRUG_RESEARCH:
+            self.assertIn(f"| {code[:6]} {screen.NAMES[code]} |", text)
+        for code in watch.SERVICES:
+            self.assertNotIn(f"| {code[:6]} {screen.NAMES[code]} |", text)
+            self.assertIn(screen.NAMES[code], text)
+        self.assertEqual(watch.digest(watch.read(self.cache / "watch004", START.date())), before)
+        self.assertNotIn("HLX3901", watch.note(self.cache, "2027-01-01"))
+
+    def test_pharma_complete_groups_only(self):
+        rows = data(up=False)
+        for code in watch.DRUG_RESEARCH:
+            rows["bars"][code] = [100, 103, 98, 102]
+        self.run_day(rows=rows)
+        text = watch.note(self.cache, "2026-12-31")
+        self.assertIn("组间差额 +3.00 个百分点", text)
+        self.assertIn("入选", text)
+        for offset, code in enumerate(("000963.SZ", "300347.SZ"), 4):
+            rows = data()
+            rows["bars"].pop(code)
+            rows["missing"].append(code)
+            now = START + timedelta(days=offset)
+            self.run_day(now, rows)
+            text = watch.note(self.cache, now.date().isoformat())
+            self.assertIn("数据不足，跳过组间比较", text)
+            self.assertNotIn("组间差额", text)
+            self.assertIn("缺数据", text)
+
+    def test_pharma_respects_coverage_and_calendar(self):
+        self.run_day(rows=data(159))
+        for day in ("2026-12-30", "2026-12-31", "2027-01-01", "2027-01-04"):
+            self.assertNotIn("组间差额", watch.note(self.cache, day))
+            self.assertNotIn("HDM1013", watch.note(self.cache, day))
+
     def test_published_chart(self):
         path = Path(__file__).parent
         summary = json.loads((path / "summary.json").read_bytes())

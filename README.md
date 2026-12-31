@@ -6,7 +6,7 @@
 
 [最新报告](reports/latest.md) · [相似信号与历史盈亏](reports/2026-12-28-rag.md) · [首日三页 PPT](reports/2026-12-28-preopen.pptx) · [首日资金图与交易理由](reports/2026-12-28-preopen.md) · [交流总表与流程图](journal/README.md) · [每日策略](strategies/) · [周末与节假日复盘](reports/weekly/) · [逐日账本](paper/) · [实验 001](experiments/001/README.md)
 
-**[实验 004 · 扩大观察范围](experiments/004/README.md)**　原模拟盘 11 只，新增盘后观察 199 只。每天从 8 组共 48 只重点股中筛选至多 5 只，次日与同组其他股票比较。两段历史结果方向相反，新增名单只用于研究。[查看结果图](experiments/004/watch.svg)
+**[实验 004 · 扩大观察范围](experiments/004/README.md)**　原模拟盘 11 只，新增盘后观察 199 只。每天从 8 组共 48 只重点股中筛选至多 5 只，次日与同组其他股票比较。两段历史结果方向相反，新增名单只用于研究。[查看结果图](experiments/004/watch.svg) · [医药组重点跟踪 AI 药物研发](experiments/004/ai-pharma.md)
 
 **[实验 003 · 暂停与等待](experiments/003/README.md)**　十六年回放里，两项合用降低了回撤，累计仍然亏损。2026-12-31 起，晚报追踪暂停的误报与漏判、等待避开的亏损和错过的净利。两项只观察，不改变模拟委托。
 
