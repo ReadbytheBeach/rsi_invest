@@ -1,5 +1,6 @@
 """Build an immutable daily packet on the host, publish only explicit public outputs."""
 import argparse
+from copy import deepcopy
 from datetime import date, datetime, timedelta
 import fcntl
 import json
@@ -17,6 +18,8 @@ import fetch
 
 CACHE = Path(os.environ["PAPER_CACHE"])
 REMOTE = "git@github.com:ReadbytheBeach/rsi_invest.git"
+SHADOW_UNAVAILABLE = "实验 003 的影子评价暂不可用。本次未据此调整模拟交易。"
+PRIVATE_MARKERS = (b"/home/", b"/tmp/", b"PRIVATE KEY", b"github_pat_", b"ghp_", b".codex/")
 
 
 def git(*args, data=None, directory=None, env=None):
@@ -61,7 +64,7 @@ def publish(row, folder):
             payload = p.read_bytes()
             if name.endswith(".pptx"):
                 brief.verify(payload)
-            elif any(key in payload for key in (b"/home/", b"/tmp/", b"PRIVATE KEY", b"github_pat_", b"ghp_", b".codex/")):
+            elif any(key in payload for key in PRIVATE_MARKERS):
                 raise ValueError("Private field detected")
             blob = git("hash-object", "-w", "--stdin", data=payload, env=env).strip().decode()
             git("update-index", "--add", "--cacheinfo", "100644", blob, name, env=env)
@@ -99,6 +102,35 @@ def add_review(row, history, folder, *, latest=True):
         row["rag"] = review
     except Exception as error:
         print("RAG unavailable:", type(error).__name__, file=sys.stderr)
+
+
+def shadow_note(row, history, folder):
+    """评价只接收封存数据的副本，报告只接收摘要。"""
+    path = folder / "shadow003.json"
+    try:
+        import shadow003
+        sealed = path.exists()
+        result = (json.loads(path.read_bytes()) if sealed
+                  else shadow003.review(deepcopy(history + [row])))
+        if result["day"] != row["day"] or row["day"] != folder.name or result["version"] != "003.1":
+            raise ValueError("影子评价日期或版本不符")
+        if not sealed and history and history[-1]["day"] >= "2026-12-31":
+            previous = folder.parent / history[-1]["day"] / "shadow003.json"
+            if previous.is_file():
+                old = json.loads(previous.read_bytes())
+                if old["day"] != history[-1]["day"] or old["version"] != result["version"]:
+                    raise ValueError("前次复验记录不匹配")
+                check = shadow003.review(deepcopy(history))
+                result["revised"] = old["inputs_sha256"] != check["inputs_sha256"]
+        note = shadow003.markdown(result)
+        if not note.strip() or any(key in note.encode() for key in PRIVATE_MARKERS):
+            raise ValueError("影子评价摘要不可用")
+        if not sealed:
+            daily.write(path, json.dumps(result, ensure_ascii=False, allow_nan=False))
+        return note
+    except Exception as error:
+        print("Shadow 003 unavailable:", type(error).__name__, file=sys.stderr)
+        return SHADOW_UNAVAILABLE
 
 
 def execute(day, mode, now, prepare_only=False):
@@ -142,9 +174,10 @@ def execute(day, mode, now, prepare_only=False):
                 print("Quote coverage unavailable:", type(error).__name__, file=sys.stderr)
         folder.mkdir(exist_ok=True, parents=True)
         daily.write(folder/"row.json", json.dumps(row, ensure_ascii=False, allow_nan=False))
+    shadow = shadow_note(row, history, folder) if mode != "seed" and day >= "2026-12-31" else ""
     if day >= daily.START:
         add_review(row, history, folder, latest=latest)
-    live = daily.render(row, history, folder)
+    live = daily.render(row, history, folder, shadow_note=shadow)
     if latest:
         daily.write(CACHE/"live.json", json.dumps(live, ensure_ascii=False, allow_nan=False))
         if row.get("intraday") and history and day == str(now.date()):

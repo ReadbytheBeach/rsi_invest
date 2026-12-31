@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="829" viewBox="0 0 1120 829" role="img" aria-labelledby="title description">
+<title id="title">暂停新仓、等一天，有用吗？</title>
+<desc id="description">2010 至 2025 年策略回放。上方比较净收益、回撤与交易成本，下方分别检验暂停后的五日表现，以及改变买入节奏会放弃哪些已完成的回合。</desc>
+<rect width="100%" height="100%" fill="#FFFFFF"/>
+<g font-family="Arial, Noto Sans CJK SC, Microsoft YaHei, PingFang SC, sans-serif">
+<text x="34" y="39" font-size="16" fill="#006D62" font-weight="700" text-anchor="start">实验 003   /   历史模拟   /   交易决策</text>
+<text x="1086" y="39" font-size="17" fill="#486074" font-weight="400" text-anchor="end">2010–2025 年    ·    16 年回放</text>
+<text x="34" y="89" font-size="34" fill="#132F42" font-weight="700" text-anchor="start">暂停新仓、等一天，有用吗？</text>
+<text x="34" y="125" font-size="18" fill="#486074" font-weight="400" text-anchor="start">各组按自己的规则连续交易，比较全期扣费后的累计表现。下方分别检验暂停时机和买入节奏。</text>
+<rect x="26.00" y="148" width="1068.00" height="50" rx="0" fill="#132F42"/>
+<text x="47" y="180" font-size="18" fill="#FFFFFF" font-weight="700" text-anchor="start">策略</text>
+<text x="295" y="180" font-size="18" fill="#FFFFFF" font-weight="700" text-anchor="start">累计净收益率</text>
+<text x="784" y="180" font-size="18" fill="#FFFFFF" font-weight="700" text-anchor="end">最大回撤</text>
+<text x="910" y="180" font-size="18" fill="#FFFFFF" font-weight="700" text-anchor="end">成交笔数</text>
+<text x="1074" y="180" font-size="18" fill="#FFFFFF" font-weight="700" text-anchor="end">费用（元）</text>
+<rect x="26.00" y="198" width="1068.00" height="54" rx="0" fill="#F1F6F7"/>
+<text x="47" y="232" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">原规则</text>
+<rect x="349.36" y="216" width="178.64" height="18" rx="2" fill="#A63F20"/>
+<rect x="527.25" y="198" width="1.50" height="54" rx="0" fill="#7A919A"/>
+<text x="643" y="232" font-size="20" fill="#A63F20" font-weight="700" text-anchor="end">−14.30%</text>
+<text x="784" y="232" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">27.94%</text>
+<text x="910" y="232" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">2,769</text>
+<text x="1074" y="232" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">60,643.16</text>
+<text x="47" y="286" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">同股连续两天入选才买</text>
+<rect x="295.00" y="270" width="233.00" height="18" rx="2" fill="#A63F20"/>
+<rect x="527.25" y="252" width="1.50" height="54" rx="0" fill="#7A919A"/>
+<text x="643" y="286" font-size="20" fill="#A63F20" font-weight="700" text-anchor="end">−18.65%</text>
+<text x="784" y="286" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">24.52%</text>
+<text x="910" y="286" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">1,091</text>
+<text x="1074" y="286" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">23,209.05</text>
+<rect x="26.00" y="306" width="1068.00" height="54" rx="0" fill="#F1F6F7"/>
+<text x="47" y="340" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">强信号快，弱信号等确认</text>
+<rect x="439.51" y="324" width="88.49" height="18" rx="2" fill="#A63F20"/>
+<rect x="527.25" y="306" width="1.50" height="54" rx="0" fill="#7A919A"/>
+<text x="643" y="340" font-size="20" fill="#A63F20" font-weight="700" text-anchor="end">−7.08%</text>
+<text x="784" y="340" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">23.57%</text>
+<text x="910" y="340" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">2,541</text>
+<text x="1074" y="340" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">56,666.92</text>
+<text x="47" y="394" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">只用暂停新仓规则</text>
+<rect x="424.77" y="378" width="103.23" height="18" rx="2" fill="#A63F20"/>
+<rect x="527.25" y="360" width="1.50" height="54" rx="0" fill="#7A919A"/>
+<text x="643" y="394" font-size="20" fill="#A63F20" font-weight="700" text-anchor="end">−8.26%</text>
+<text x="784" y="394" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">17.86%</text>
+<text x="910" y="394" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">1,445</text>
+<text x="1074" y="394" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">32,272.44</text>
+<rect x="26.00" y="414" width="1068.00" height="54" rx="0" fill="#F1F6F7"/>
+<text x="47" y="448" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">暂停与节奏两项合用</text>
+<rect x="459.81" y="432" width="68.19" height="18" rx="2" fill="#A63F20"/>
+<rect x="527.25" y="414" width="1.50" height="54" rx="0" fill="#7A919A"/>
+<text x="643" y="448" font-size="20" fill="#A63F20" font-weight="700" text-anchor="end">−5.46%</text>
+<text x="784" y="448" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">13.14%</text>
+<text x="910" y="448" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">1,311</text>
+<text x="1074" y="448" font-size="18" fill="#132F42" font-weight="400" text-anchor="end">29,089.81</text>
+<rect x="26.00" y="468" width="1068.00" height="1" rx="0" fill="#D6E2E6"/>
+<rect x="26.00" y="493" width="523.00" height="276" rx="12" fill="#EFF5F9"/>
+<rect x="571.00" y="493" width="523.00" height="276" rx="12" fill="#EEF6F3"/>
+<text x="47" y="533" font-size="21" fill="#355596" font-weight="700" text-anchor="start">#11   暂停新仓后，风险更集中吗？</text>
+<text x="47" y="567" font-size="16" fill="#486074" font-weight="400" text-anchor="start">未来 5 个交易日内，同时亏损且落后于个股对照的区间</text>
+<text x="47" y="617" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">暂停</text>
+<rect x="103.00" y="603" width="175.00" height="14" rx="4" fill="#D8E4EC"/>
+<rect x="103.00" y="603" width="69.63" height="14" rx="4" fill="#355596"/>
+<text x="419" y="617" font-size="17" fill="#132F42" font-weight="400" text-anchor="end">152 / 382 段</text>
+<text x="528" y="617" font-size="20" fill="#355596" font-weight="700" text-anchor="end">39.8%</text>
+<text x="47" y="665" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">放行</text>
+<rect x="103.00" y="651" width="175.00" height="14" rx="4" fill="#D8E4EC"/>
+<rect x="103.00" y="651" width="73.04" height="14" rx="4" fill="#355596"/>
+<text x="419" y="665" font-size="17" fill="#132F42" font-weight="400" text-anchor="end">149 / 357 段</text>
+<text x="528" y="665" font-size="20" fill="#355596" font-weight="700" text-anchor="end">41.7%</text>
+<rect x="47.00" y="689" width="481.00" height="1" rx="0" fill="#C9D9E3"/>
+<text x="47" y="720" font-size="16" fill="#486074" font-weight="400" text-anchor="start">历史区间并非独立样本，比例不能当作未来胜率。</text>
+<text x="592" y="533" font-size="21" fill="#006D62" font-weight="700" text-anchor="start">#12   多等一天，避开和错过了什么？</text>
+<text x="592" y="567" font-size="16" fill="#486074" font-weight="400" text-anchor="start">原规则已完成的回合中，节奏规则会拦下 244 个。</text>
+<text x="592" y="617" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">避开的亏损</text>
+<rect x="707.00" y="603" width="173.00" height="14" rx="4" fill="#D6E6DF"/>
+<rect x="707.00" y="603" width="153.99" height="14" rx="4" fill="#006D62"/>
+<text x="1073" y="617" font-size="18" fill="#006D62" font-weight="700" text-anchor="end">41,902.37 元</text>
+<text x="592" y="665" font-size="18" fill="#132F42" font-weight="700" text-anchor="start">错过的收益</text>
+<rect x="707.00" y="651" width="173.00" height="14" rx="4" fill="#D6E6DF"/>
+<rect x="707.00" y="651" width="173.00" height="14" rx="4" fill="#A63F20"/>
+<text x="1073" y="665" font-size="18" fill="#A63F20" font-weight="700" text-anchor="end">47,076.52 元</text>
+<rect x="592.00" y="689" width="481.00" height="1" rx="0" fill="#BCD9CE"/>
+<text x="592" y="724" font-size="17" fill="#132F42" font-weight="700" text-anchor="start">回合净差（避开减错过）</text>
+<text x="1073" y="724" font-size="21" fill="#132F42" font-weight="700" text-anchor="end">−5,174.15 元</text>
+<text x="34" y="806" font-size="16" fill="#486074" font-weight="400" text-anchor="start">回合净差只统计原规则中被拦下的交易。改变入场时间后，持仓和后续交易也会变化，完整策略的差异请看上表。</text>
+</g></svg>

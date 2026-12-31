@@ -124,7 +124,7 @@ def prices(root):
     return bars, index
 
 
-def train(bars, years=3, minimum=300):
+def train(bars, years=3, minimum=300, *, own_only=False):
     """每年仅用过去三年中已到期的标签拟合。缺上游历史时退回个股。"""
     days = list(bars)
     year = np.array([int(d[:4]) for d in days])
@@ -150,7 +150,7 @@ def train(bars, years=3, minimum=300):
         for y in range(2010, 2026):
             complete = np.r_[year[2:] < y, False, False]
             usable = (year >= y - years) & complete & np.isfinite(target)
-            for x in (graph, own):
+            for x in ((own,) if own_only else (graph, own)):
                 ok = np.isfinite(x).all(1)
                 good = usable & ok
                 if good.sum() >= minimum:
@@ -193,7 +193,8 @@ def fee(day, code, side, n, px, slip):
     )
 
 
-def replay(scores, bars, entry, patient, exclude=(), slip=".0005", start="2010"):
+def replay(scores, bars, entry, patient, exclude=(), slip=".0005", start="2010", *,
+           entry_days=None, plans=None):
     state = ledger.initial()
     records = []
     for d, scores_today in scores.items():
@@ -256,6 +257,12 @@ def replay(scores, bars, entry, patient, exclude=(), slip=".0005", start="2010")
                 cash * 0.20, 20000
             ):
                 state["order"] = None
+        # 003 只可撤销本来能够提交的买单，不能改变持仓的退出或重写往日信号。
+        buying = (state["order"] or {}).get("side") == "buy"
+        if plans is not None:
+            plans.append(state["order"]["code"] if buying else None)
+        if buying and entry_days is not None and d not in entry_days:
+            state["order"] = None
         records.append(
             dict(
                 day=d,

@@ -401,7 +401,7 @@ def flow_note(row, history):
     return "\n\n" + "\n".join(lines)
 
 
-def render(row, history, output):
+def render(row, history, output, *, shadow_note=""):
     day, s, total = row["day"], row["main"], row["state"]
     weekly = row["weekly"]
     prev = history[-1] if history else None
@@ -488,6 +488,9 @@ def render(row, history, output):
         import rag
         note = "\n" + rag.markdown(row["rag"])
         rows.insert(-2, note)
+    if shadow_note:
+        rows.insert(-2, "\n" + shadow_note + "\n")
+        note += "\n\n" + shadow_note + "\n"
     md = "\n".join(rows)
     write(output/"reports"/f"{day}.md", md)
     write(output/"reports"/"latest.md", md)
