@@ -177,11 +177,13 @@ def _book(page, portfolio):
             page.add(extra.replace("    ", "  "), 5)
 
 
-def _review(page, model):
+def _review(page, model, north_paused=False):
     page.section("选股与独立复核", "GPT 仅做盘后核账")
     strategy = "选股  沪深 产业链逻辑回归    北交所 历史频率    港股通 日内模型"
     if page.width < _cells(strategy):
         strategy = "沪深产业链  北交所历史频率  港股通日内"
+    if north_paused:
+        strategy = "沪深产业链  北交所暂停  港股通日内"
     page.add(strategy, 4)
     name = _clean(model.get("name")) or MISSING
     effort = _clean(model.get("effort")) or MISSING
@@ -264,7 +266,8 @@ def render(state: dict, width: int, height: int, *, color=True) -> str:
     page.section("市场委托与成交", caption, 4)
     for market in markets:
         _market(page, market, day, now, stale, active)
-    _review(page, state.get("model") or {})
+    north_paused = any(m.get("name") == "北交所" and m.get("status") == "暂停交易" for m in markets)
+    _review(page, state.get("model") or {}, north_paused)
     _machines(page, state.get("nodes") or [], now)
     footer = "Q 关闭    只读模拟，不连接券商"
     if 64 <= page.width < 84:

@@ -13,6 +13,8 @@ from fetch import atomic
 NAMES = {"920593.BJ": "鼎智科技", "920185.BJ": "贝特瑞"}
 LIMITS = dict.fromkeys(NAMES, 30)
 CAPITAL = 15000.0
+PAUSE_FROM = date(2026, 12, 31)
+RESUME_ON = None  # 恢复时记录实际生效日，不改写暂停期间的历史。
 STOP_BUYS = "2027-02-25"  # 本日收盘后停止下达买入计划。
 EXIT = "2027-02-26"
 FINAL = "2027-02-28"
@@ -20,6 +22,27 @@ CLOSED = {
     2026: [(101, 103), (215, 223), (404, 406), (501, 505), (619, 621), (925, 927), (1001, 1007)],
     2027: [(101, 103), (205, 213), (403, 405), (501, 505), (609, 609), (915, 915), (1001, 1007)],
 }
+
+
+def paused(day: date | str) -> bool:
+    """研究范围开关，独立于沪深复用的交易日历。"""
+    d = date.fromisoformat(day) if isinstance(day, str) else day
+    return PAUSE_FROM <= d and (RESUME_ON is None or d < RESUME_ON)
+
+
+def suspended(state, day):
+    """仅把原账户结转到对应记账日。意外持仓不抹除，也不假设卖出。"""
+    end = _asof(min(date.fromisoformat(day), date.fromisoformat(EXIT)))
+    if state.get("day") and state["day"] > end:
+        raise ValueError("拒绝回滚北交所账本")
+    updated = dict(state, paused=True, order=None, pending=None, probabilities={},
+                   trades=state.get("trades", []) if state.get("day") == end else [])
+    updated.pop("entry_rule", None)
+    if state.get("position") or state.get("unverified") or state["cash"] != state["equity"]:
+        updated.update(unverified=True, notes=["北交所暂停交易，原持仓或余额待核验。"])
+    else:
+        updated.update(day=end, notes=["北交所暂停交易，独立保留现金，不调拨。"])
+    return updated
 
 
 def _session(d):
@@ -140,6 +163,15 @@ def update(day: str, cache: Path, previous: dict | None, *, auction=None) -> dic
         raise ValueError("北交所账户本金不符，请检查账本版本")
     if day != dt.isoformat() or day < "2026-12-27":
         raise ValueError("日期超出已核验的北交所运行日历")
+    if paused(day):
+        held = suspended(state, day)
+        note = held["notes"][0]
+        text = (f"### 北交所独立模拟账户\n\n{note}账面现金 {held['cash']:,.2f} 元。"
+                "不生成选股信号或买卖委托。")
+        return dict(state=held, markdown=text)
+    if state.get("paused"):
+        state = dict(state, order=None, pending=None, probabilities={})
+        state.pop("paused", None)
     end = _asof(min(dt, date.fromisoformat(EXIT)))
     if state["day"] and state["day"] > end:
         raise ValueError("拒绝回滚北交所账本")

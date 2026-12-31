@@ -35,6 +35,8 @@ def auction(day):
 
 class BJTest(unittest.TestCase):
     def setUp(self):
+        # 保留恢复后的日历、休市和退出情景，实际暂停期另测。
+        self.enterContext(patch.object(bj, "RESUME_ON", date(2027, 1, 4)))
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.cache = Path(tmp.name)

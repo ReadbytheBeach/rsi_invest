@@ -128,10 +128,11 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
     <p class="quiet sub">沪深九股，10 万元本金，按前收确定数量，换股当日只卖。日线回放计入费用和滑点，无法验证竞价成交量。</p>
   </section>
 </div>
-<section class="panel"><div class="row"><h2>前瞻模拟账户 · 三个市场合计</h2><small id="asof"></small></div>
+<section class="panel"><div class="row"><h2>前瞻模拟账户 · 总权益</h2><small id="asof"></small></div>
   <div id="goal" class="target" hidden></div>
+  <p id="scopeNotice" class="quiet sub" hidden>北交所暂停模拟交易。原分配的 15,000 元独立保留，计入总权益，不参与下单。</p>
   <div id="live"></div>
-  <p class="quiet sub">沪深与北交所按前收预设限价和股数，买入最多占本账户可用现金的 20%，换股当日只卖。港股通独立核验名单、额度和汇率，卖款交收前冻结。缺少竞价证据不记成交。</p>
+  <p class="quiet sub">沪深按前收预设限价和股数，买入最多占本账户可用现金的 20%，换股当日只卖。港股通独立核验名单、额度和汇率，卖款交收前冻结。缺少竞价证据不记成交。</p>
 </section>
 <section id="rag" class="panel" aria-labelledby="ragTitle">
   <div class="row"><h2 id="ragTitle">历史检索 · RAG</h2><small id="ragNote">问题仅在本机处理，最多 100 字。检索不会更改订单。</small></div>
@@ -143,7 +144,7 @@ details{margin-top:8px}summary{color:var(--accent);font-size:12px;cursor:pointer
     <button type="button">立讯精密 54.59% 相近信号</button>
     <button type="button">立讯精密 历史回放</button>
     <button type="button">港股通 为什么没买</button>
-    <button type="button">北交所 风险</button>
+    <button type="button">沪深 风险</button>
     <button type="button" id="ragReset" hidden>返回本期</button>
   </div>
   <div class="target" role="status" aria-live="polite">
@@ -221,10 +222,10 @@ const signed=v=>Number.isFinite(v)?(v>0?'+':'')+fmt(v):'—';
 const profit=v=>'<b class="'+(v>0?'gain':v<0?'loss':'')+'">'+signed(v)+'</b>';
 const share=(amount,total)=>Number.isFinite(amount)&&Number.isFinite(total)&&total>0?amount/total:null;
 function marketPanel(m,color,ratio){
-  const badge=m.stale?'<span class="pill alarm">估值待核</span>':'';
+  const badge=m.paused?'<span class="pill">暂停交易</span>':m.stale?'<span class="pill alarm">估值待核</span>':'';
   return '<div class="venue" style="--color:'+color+'"><div class="row"><h3>'+esc(m.name)+' · '+pct(ratio)+'</h3><b>¥ '+fmt(m.equity)+'</b>'+badge+'</div>'+
     '<p>当日 '+profit(m.day_pnl)+'　累计 '+profit(m.net_pnl)+'</p>'+
-    '<div class="quietline"><span>可用 '+fmt(m.available)+'</span><span>持仓 '+fmt(m.held)+'</span><span>仓位 '+pct(share(m.held,m.equity))+'</span></div>'+
+    '<div class="quietline"><span>'+(m.paused?'预留 ':'可用 ')+fmt(m.available)+'</span><span>持仓 '+fmt(m.held)+'</span><span>仓位 '+pct(share(m.held,m.equity))+'</span></div>'+
     '<p><b>持仓</b>　'+esc(m.position||'持仓信息待确认')+'</p>'+
     '<p><b>理由</b>　'+esc(m.reason||'暂无交易说明')+'</p>'+
     '<p class="plan"><b>计划</b>　'+esc(m.plan||'待生成下一步计划')+'</p>'+
@@ -254,8 +255,8 @@ function portfolio(p){
   }).join('');
   return '<div class="totals">'+metric('总权益',fmt(p.equity))+
     '<div><small>当日净盈亏</small>'+profit(p.day_pnl)+'</div><div><small>累计净盈亏</small>'+profit(p.net_pnl)+'</div>'+
-    metric('可用现金',fmt(p.available))+metric('持仓市值',fmt(p.held))+metric('待交收已计权益',fmt(p.pending_value))+'</div>'+
-    '<div class="row sub"><h3>三市场资金占比</h3><small>按当前权益计算　总仓位 '+pct(share(p.held,p.equity))+'</small>'+
+    metric(markets.some(m=>m.paused)?'账面现金含预留':'可用现金',fmt(p.available))+metric('持仓市值',fmt(p.held))+metric('待交收已计权益',fmt(p.pending_value))+'</div>'+
+    '<div class="row sub"><h3>分账户资金占比</h3><small>按当前权益计算　总仓位 '+pct(share(p.held,p.equity))+'</small>'+
     (p.stale?'<span class="pill alarm">部分市场待核验或交收</span>':'')+'</div>'+
     (bars?'<div class="sharebar" role="img" aria-label="'+items.map(({m,ratio})=>esc(m.name)+' '+pct(ratio)).join('，')+'">'+bars+'</div>':'')+
     (markets.length?'<div class="venues">'+items.map(({m,color,ratio})=>marketPanel(m,color,ratio)).join('')+'</div>':empty('等待分市场记录'))+
@@ -286,6 +287,8 @@ function executionMarket(m,day,expired){
 }
 function drawIntraday(s,connected=true){
   const data=s.intraday,markets=Array.isArray(data?.markets)?data.markets.filter(Boolean):[];
+  $('scopeNotice').hidden=!(markets.some(m=>m.name==='北交所'&&m.status==='暂停交易')||
+    (!markets.length&&s.live?.portfolio?.markets?.some(m=>m.paused)));
   const badge=$('executionPhase'),body=$('execution'),stamp=$('executionTime'),note=$('executionNote');
   if(!data?.day||!markets.length){
     badge.textContent=connected?'暂无盘中快照':'连接中断';

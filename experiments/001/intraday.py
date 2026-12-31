@@ -14,6 +14,11 @@ import portfolio
 START = "2026-12-29"
 DOMESTIC = ("main", "own", "bj")
 STAGES = ("submit", "open")
+PAUSE_REASON = "北交所暂停交易，仅保留现金。"
+
+
+def _paused(key, day):
+    return key == "bj" and bj.paused(day)
 
 
 def active(d):
@@ -44,6 +49,8 @@ def phase(now):
 
 def trading(key, now):
     d, t = now.date(), now.strftime("%H%M")
+    if _paused(key, d):
+        return False
     if key == "hk":
         return hk.south(d) and ("0930" <= t < "1200" or d != hk.HALF and "1300" <= t < "1600")
     return bj._session(d) and ("0930" <= t < "1130" or "1300" <= t < "1457")
@@ -51,6 +58,8 @@ def trading(key, now):
 
 def _prior(state, key, d):
     """只依据前一交易日封存的计划。绝不从最新评分临时推演委托。"""
+    if _paused(key, d):
+        return None, PAUSE_REASON
     order, pos = state.get("order"), state.get("position")
     if not bj._session(d):
         return None, "境内休市。"
@@ -90,6 +99,8 @@ def submit(state, key, now):
     record = dict(day=str(now.date()), stage="submit", time=now.strftime("%H:%M:%S"),
                   status="模拟已申报" if accepted else "未申报", reason=reason,
                   accepted=accepted, order=order, fills=[], reserved=0)
+    if _paused(key, now.date()):
+        record["status"] = "暂停交易"
     if order:
         record.update({k: order[k] for k in ("side", "code", "qty", "limit")})
         if accepted and order["side"] == "buy":
@@ -125,6 +136,8 @@ def match(state, key, now, submitted, quotes):
     day = str(now.date())
     record = dict(day=day, stage="open", time=now.strftime("%H:%M:%S"),
                   status="未撮合", reason="没有按时封存的模拟委托。", fills=[])
+    if _paused(key, day):
+        return dict(record, status="暂停交易", reason=PAUSE_REASON)
     if not ("0928" <= now.strftime("%H%M") < "0930") or not submitted:
         return record
     submitted_at = datetime.fromisoformat(day+"T"+submitted["time"]).replace(tzinfo=fetch.CN)
@@ -195,6 +208,8 @@ def execute(cache, row, now):
         stage = "submit" if t < "0920" else "open"
         quotes = dual(cache, day, now) if stage == "open" else {}
         for key in DOMESTIC:
+            if _paused(key, d):
+                continue
             prior = read(cache, day, key)
             if any(r.get("invalid") or r["stage"] == stage for r in prior):
                 continue
@@ -227,6 +242,8 @@ def execute(cache, row, now):
 
 def approved(cache, day, key, state):
     """按当时的时间戳重放封存证据。只允许完全相符的盘中成交参与日终结算。"""
+    if _paused(key, day):
+        return False
     receipts = read(cache, day, key)
     if [r["stage"] for r in receipts] != list(STAGES) or any(r.get("invalid") for r in receipts):
         return False
@@ -236,6 +253,8 @@ def approved(cache, day, key, state):
 
 
 def gate(cache, day, key, state):
+    if _paused(key, day):
+        return dict(state, order=None, pending=None)
     if day < START or not state.get("order") or not bj._session(date.fromisoformat(day)):
         return state
     try:
@@ -247,6 +266,8 @@ def gate(cache, day, key, state):
 
 
 def _plan(row, key, d):
+    if _paused(key, d):
+        return dict(status="暂停交易", reason=PAUSE_REASON)
     state = row[key]
     if key == "hk":
         pos = state.get("position")
@@ -279,7 +300,7 @@ def quote_map(raw, now):
             price = float(values[3])
             if (symbol[2:] == values[2] and 0 <= (now-stamp).total_seconds() <= 180
                     and stamp.date() == now.date() and math.isfinite(price) and price > 0
-                    and trading("hk" if code in hk.NAMES else "main", stamp)):
+                    and trading("hk" if code in hk.NAMES else "bj" if code in bj.NAMES else "main", stamp)):
                 prices[code] = (price, stamp.strftime("%H:%M:%S"))
         except (IndexError, ValueError):
             continue
@@ -315,6 +336,11 @@ def view(cache, previous, now, *, preview=None, final=None, source=quotes):
     for key, (name, _) in portfolio.MARKETS.items():
         prior = [] if preview else read(cache, day, key)
         current = prior[-1] if prior else {}
+        if _paused(key, d):
+            markets.append(dict(name=name, code="", stock="", side="", qty=0, limit=None,
+                                time=current.get("time", ""), status="暂停交易", reason=PAUSE_REASON,
+                                fills=[], mark=None, quote_time="", pnl=None))
+            continue
         plan = _plan(previous, key, d) if previous else {}
         code = current.get("code") or plan.get("code") or ""
         item = dict(name=name, code=code, stock=portfolio.STOCKS.get(code, ""),
@@ -377,6 +403,12 @@ def reconciliation(cache, row):
         found = [dict(code=t["code"], side=t["side"], qty=t["qty"], price=t["price"],
                       time=r["time"]) for r in receipts for t in r["fills"]]
         posted = [t for t in row[key].get("trades", []) if t["day"] == day]
+        if _paused(key, day):
+            if posted:
+                raise ValueError("北交所暂停期间不得入账交易")
+            note = "发现异常撮合回执，不予入账。" if found else ""
+            audit[key] = dict(events=times, fills=[], confirmed=0, result=PAUSE_REASON + note)
+            continue
         confirmed = [(t["code"], t["side"], t["qty"], t.get("price_hkd", t.get("price"))) for t in posted]
         simulated = [(t["code"], t["side"], t["qty"], t["price"]) for t in found]
         if any(fill not in simulated for fill in confirmed) or len(confirmed) > len(simulated):

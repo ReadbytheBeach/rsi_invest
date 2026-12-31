@@ -64,7 +64,10 @@ class Intraday(unittest.TestCase):
         self.assertFalse(it.trading("main", at("11:40")))
         self.assertTrue(it.trading("hk", at("11:40")))
         self.assertFalse(it.trading("hk", at("13:30","2026-12-31")))
-        self.assertTrue(it.trading("bj", at("13:30","2026-12-31")))
+        self.assertFalse(it.trading("bj", at("13:30","2026-12-31")))
+        self.assertTrue(it.trading("main", at("13:30","2026-12-31")))
+        with patch.object(bj, "paused", return_value=False):
+            self.assertTrue(it.trading("bj", at("13:30","2026-12-31")))
         for day in ("2026-12-28","2027-01-01","2027-01-02","2027-02-10","2027-03-01"):
             self.assertFalse(it.active(at("09:15", day).date()))
 
@@ -204,6 +207,61 @@ class Intraday(unittest.TestCase):
         selling["order"] = ledger.prepare(selling,{code:dict(close=20.22)},bj.LIMITS)
         self.assertFalse(it.submit(selling,"bj",at("09:15:25"))["accepted"])
         self.assertTrue(it.submit(selling,"bj",at("09:15:25","2026-12-30"))["accepted"])
+
+    def test_bj_pause_blocks_stale_order_receipt_and_posting(self):
+        day, prior, code = "2026-12-31", "2026-12-30", "920185.BJ"
+        state = ledger.step(ledger.initial(15000), prior, {code:dict(close=20)}, {code:.59}, bj.LIMITS)
+        state["entry_rule"] = dict(day=prior, code=code, probability=.59, threshold=.50, blocked=False)
+        before, after = at("09:15:25", day), at("09:28:25", day)
+        folder = self.cache / "auction" / day
+        folder.mkdir()
+        for stamp in ("092601", "092801"):
+            (folder / (stamp+".txt")).write_bytes(raw("20261231"+stamp,"bj920185","20.22","20"))
+        with patch.object(bj, "paused", return_value=False):
+            pair = it.dual(self.cache, day, after)
+            submitted = it.submit(state, "bj", before)
+            matched = it.match(state, "bj", after, submitted, pair)
+            self.assertTrue(matched["fills"])
+        for receipt in (submitted, matched):
+            it.record_once(self.cache, "bj", receipt)
+        self.assertFalse(it.submit(state, "bj", before)["accepted"])
+        self.assertFalse(it.match(state, "bj", after, submitted, pair)["fills"])
+        self.assertFalse(it.approved(self.cache, day, "bj", state))
+        self.assertIsNone(it.gate(self.cache, day, "bj", state)["order"])
+        self.assertIsNone(it.gate(self.cache, "2027-01-01", "bj", state)["order"])
+        self.assertTrue(state["order"])
+        row = dict(self.row, day=day, bj=state)
+        self.assertFalse(it.reconciliation(self.cache, row)["bj"]["fills"])
+        with self.assertRaises(ValueError):
+            it.reconciliation(self.cache, dict(row, bj=dict(state, trades=matched["fills"])))
+
+    def test_bj_pause_keeps_prior_receipt_and_display_across_stages(self):
+        day = "2026-12-31"
+        prior = dict(self.row, day="2026-12-30")
+        old = dict(day=day, time="09:15:25", stage="submit", accepted=False, order=None,
+                   status="未申报", reason="上期没有有效委托。", fills=[], reserved=0)
+        it.record_once(self.cache, "bj", old)
+        path = self.cache / "intraday" / day / "bj-submit.json"
+        original = path.read_bytes()
+        for clock in ("09:16:25", "09:29:25"):
+            it.execute(self.cache, prior, at(clock, day))
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(it.read(self.cache, day, "bj"), [old])
+        self.assertEqual(len(it.read(self.cache, day, "main")), 2)
+        final = dict(prior, day=day)
+        final["intraday"] = it.reconciliation(self.cache, final)
+        audit = final["intraday"]["bj"]
+        self.assertIn("仅保留现金", audit["result"])
+        self.assertEqual(audit["events"][0]["status"], "未申报")
+        self.assertEqual(audit["confirmed"], 0)
+        now = at("10:00", day)
+        for kwargs in ({}, {"preview":now.date()}, {"final":final}):
+            view = it.view(self.cache, prior, now, source=lambda *_:{}, **kwargs)
+            main, north, south = view["markets"]
+            self.assertEqual(north["status"], "暂停交易")
+            self.assertIn("仅保留现金", north["reason"])
+            self.assertFalse(north["side"] or north["code"] or north["fills"])
+            self.assertNotIn("暂停交易", (main["status"], south["status"]))
 
     def test_veto_and_corruption(self):
         for state in (dict(self.main, action_hold=True),

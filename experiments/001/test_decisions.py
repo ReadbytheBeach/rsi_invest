@@ -44,6 +44,10 @@ def read(payload):
 
 
 class DecisionTests(unittest.TestCase):
+    def setUp(self):
+        # 该组固定用 1 月三市场均已开放的合成情景。
+        self.enterContext(patch.object(bj, "RESUME_ON", date(2027, 1, 4)))
+
     def test_strict_threshold_and_independent_markets(self):
         for key, (market, _) in portfolio.MARKETS.items():
             for p in (.52, .520001):

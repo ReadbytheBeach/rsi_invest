@@ -150,6 +150,8 @@ def submarket(mod, day, cache, old, name, **kwargs):
         return mod.update(day, cache / "observations" / mod.__name__, old, **kwargs)
     except Exception as exc:
         print(name, type(exc).__name__)
+        if mod is bj and bj.paused(day):
+            raise  # 暂停时禁止通过兜底路径带回旧委托或吞掉账本异常。
         if mod is hk:
             old = hk._prior(old)
         fallback = ledger.initial(15000) if mod is bj else hk.initial()
@@ -166,6 +168,8 @@ def collect(day, cache, history, offline=False):
     monday = str(when-timedelta(days=when.weekday()))
     prev = history[-1] if history else {}
     evidence = auction.read(cache, day)
+    if bj.paused(day):
+        evidence = {s: q for s, q in evidence.items() if s in NAMES}
     main = prev.get("main", ledger.initial(50000))
     own = prev.get("own", ledger.initial(50000))
     if day == START and prev.get("day") == ZERO:
@@ -429,6 +433,8 @@ def render(row, history, output, *, shadow_note=""):
         current += "今日初始化，未回填历史交易。图中的行业涨跌发生在开户前。"
     available = total.get("available", total["cash"])
     held = total.get("held_value", total["equity"] - total["cash"])
+    area = "沪深" if row["bj"].get("paused") else "沪深及北交所"
+    cash_label = "组合账面可用现金（含北交所预留）" if row["bj"].get("paused") else "组合可用现金"
     rows = [f"# {day} · {title}", "",
             f"**模拟总权益 {total['equity']:,.2f} 元**　当日 {delta:+,.2f} 元　累计 {fmt(total['total_return'])}　最大回撤 {total['max_drawdown']:.2%}",
             "", current, "", f"![模拟账户走势和行业变化]({day}.svg)", "",
@@ -436,7 +442,7 @@ def render(row, history, output, *, shadow_note=""):
             f"{total['trade_count']-base['trade_count']} 笔成交，模拟成本 {total['total_fees']-base['total_fees']:.2f} 元。"
             f"累计成本 {total['total_fees']:,.2f} 元。周末与节假日按各市场分别结算。", "",
             "## 风险敞口与模拟决策", "",
-            f"组合可用现金 {available:,.2f} 元，收盘持仓市值占比 {held/total['equity']:.2%}。"
+            f"{cash_label} {available:,.2f} 元，收盘持仓市值占比 {held/total['equity']:.2%}。"
             "本金 10 万元人民币，港股通按人民币记账，未交收资金不用于新开仓。",
             "", f"沪深权益 {s['equity']:,.2f} 元。{' '.join(trade_lines) or '今日无沪深模拟成交。'}"
             + (" ".join(s["notes"]) if day == s["day"] else "") + (" 预案冻结。" if row["status"] else f" 沪深模型信号为{plan(s)}。"), "",
@@ -475,7 +481,7 @@ def render(row, history, output, *, shadow_note=""):
         brief.export(dict(portfolio=snapshot, policy=row.get("policy"), opening=False, weekly=weekly,
                           week_pnl=round(w,2)), output/"reports"/f"{day}.pptx")
         rows[4:4] = [f"[下载三页交易简报 PPT]({day}.pptx)", "", goal_line(goal), "", section, "", decisions.summary(row), "",
-                     f"沪深及北交所已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
+                     f"{area}已核对 {len(row.get('auction_checked', []))} 只股票的开盘竞价快照。"
                      "未核实的成交不入账。", "", "## 权益走势与行业变化", ""]
     if row.get("intraday"):
         if row["own"].get("unverified"):

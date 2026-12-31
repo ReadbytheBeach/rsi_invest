@@ -10,6 +10,8 @@ import subprocess
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
+import bj
+
 CN = ZoneInfo("Asia/Shanghai")
 INDEX = "https://www.cninfo.com.cn/new/data/szse_stock.json"
 SEARCH = "https://www.cninfo.com.cn/new/hisAnnouncement/query"
@@ -85,7 +87,8 @@ ERRORS = (OSError, subprocess.SubprocessError, TypeError, ValueError, KeyError, 
 
 def observe(day: str, cache: Path) -> dict:
     now = datetime.now(CN)
-    result = dict(day=day, observed_at=now.isoformat(), checked=[], events=[], unknown=list(NAMES))
+    names = [code for code in NAMES if code not in bj.NAMES or not bj.paused(now.date())]
+    result = dict(day=day, observed_at=now.isoformat(), checked=[], events=[], unknown=list(names))
     today = now.date()
     if day != today.isoformat():
         return dict(result, reason="只接受当日截点前的实时观测")
@@ -122,7 +125,7 @@ def observe(day: str, cache: Path) -> dict:
 
     proof = dict(index=INDEX, index_sha256=index_hash, query=SEARCH, window_start=str(start), issuers={})
     with ThreadPoolExecutor(max_workers=3) as pool:
-        for code, (events, record) in zip(NAMES, pool.map(read, NAMES), strict=True):
+        for code, (events, record) in zip(names, pool.map(read, names), strict=True):
             proof["issuers"][code] = record
             if events is not None:
                 result["checked"].append(code)
@@ -131,11 +134,11 @@ def observe(day: str, cache: Path) -> dict:
     now = datetime.now(CN)
     result["observed_at"] = now.isoformat()
     if now >= cutoff:
-        return dict(result, checked=[], events=[], unknown=list(NAMES), reason="采集超过截点")
+        return dict(result, checked=[], events=[], unknown=list(names), reason="采集超过截点")
     try:
         cache.mkdir(mode=0o700, parents=True, exist_ok=True)
         with (cache / now.strftime("%Y-%m-%dT%H%M%S.%f.json")).open("x", encoding="utf-8") as f:
             json.dump(dict(result=result, proof=proof), f, ensure_ascii=False, indent=2)
     except OSError:
-        return dict(result, checked=[], events=[], unknown=list(NAMES), reason="存证失败")
+        return dict(result, checked=[], events=[], unknown=list(names), reason="存证失败")
     return result

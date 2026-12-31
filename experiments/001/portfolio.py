@@ -155,6 +155,8 @@ def veto(state):
 def next_plan(row, key, state):
     if row["day"] >= bj.EXIT:
         return "本期停止交易。"
+    if key == "bj" and state.get("paused"):
+        return "暂停期间不下单，预留现金不转入其他市场。"
     if veto(state):
         return veto(state)
     if key == "hk":
@@ -187,6 +189,10 @@ def decision(row, previous, key, state, deals, opening):
         return signal(row, key)
     if deals:
         return "".join(t["reason"] for t in deals)
+    if key == "bj" and state.get("paused"):
+        if state.get("unverified"):
+            return "北交所暂停模拟交易，原持仓或余额待核验。"
+        return "北交所暂停模拟交易，停止选股。"
     if key == "main" and row.get("status"):
         return row["status"]
     day = date.fromisoformat(row["day"])
@@ -263,6 +269,9 @@ def build(row, history, *, opening=False):
         pending = MONEY(sum(u["recognized"] for u in unsettled))
         deferred = MONEY(sum(u["amount"] - u["recognized"] for u in unsettled))
         available = state.get("available", state["cash"])
+        paused = key == "bj" and state.get("paused")
+        if paused and not pos:
+            position = f"空仓 · 预留现金 {available:,.2f} 元"
         if MONEY(available + held + pending) != state["equity"]:
             raise ValueError("市场权益与资金构成不平")
         old = market_state(previous, key)["equity"] if previous else capital
@@ -283,6 +292,8 @@ def build(row, history, *, opening=False):
                             trade_count=state["trade_count"], stale=stale,
                             reason=decision(row, previous, key, state, today, opening),
                             plan=next_plan(row, key, state)))
+        if paused:
+            markets[-1]["paused"] = True
     totals = {k: MONEY(sum(m[k] for m in markets)) for k in
               ("equity", "available", "held", "pending_value", "deferred", "day_pnl", "net_pnl",
                "realized", "unrealized", "fees", "other_fee")}
@@ -353,6 +364,8 @@ def markdown(p, image, csv_path=None):
              "|---|---:|---:|---:|---:|---:|---:|"]
     for m in p["markets"]:
         suffix = "（待核）" if m["stale"] else ""
+        if m.get("paused"):
+            suffix = "（暂停）" + suffix
         lines.append(f"| {m['name']}{suffix} | {m['weight']:.2%} | {m['held_weight']:.2%} | "
                      f"{m['day_pnl']:+,.2f} | {m['realized']:+,.2f} | {m['unrealized']:+,.2f} | {m['net_pnl']:+,.2f} |")
     lines += [f"| **合计** | 100.00% | {p['held']/p['equity']:.2%} | {p['day_pnl']:+,.2f} | "
@@ -391,6 +404,7 @@ def markdown(p, image, csv_path=None):
     for m in p["markets"]:
         notes = m["reason"] if not any(t["market"] == m["name"] for t in p["trades"]) else "见上方逐笔理由。"
         lines.append(f"| {m['name']} | {m['position']} | {notes} | {m['plan']} |")
-    lines += ["", "沪深和北交所预测下一交易日开盘至再下一交易日开盘的方向，港股模型预测下一香港交易日开盘至收盘的方向。"
+    mainland = "沪深" if any(m.get("paused") for m in p["markets"]) else "沪深和北交所"
+    lines += ["", f"{mainland}预测下一交易日开盘至再下一交易日开盘的方向，港股模型预测下一香港交易日开盘至收盘的方向。"
               "概率不含交易成本。仅统计三个资金账户，个股对照和历史回放均不计入。", ""]
     return "\n".join(lines)

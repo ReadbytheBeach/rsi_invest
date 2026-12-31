@@ -98,7 +98,8 @@ def render(snapshot: dict) -> str:
             angle = stop
         y = 243 + i * 55
         rect(237, y - 12, 12, 12, color, 3)
-        text(259, y, row["name"], 17, bold=True)
+        label = row["name"] + ("（暂停）" if row.get("paused") else "")
+        text(259, y, label, 17, bold=True)
         text(459, y, _ratio(amount, capital), 17, color, "end", True)
         text(259, y + 21, _money(amount), 16, MUTED)
     text(124, 283, "本金合计", 15, MUTED, "middle")
@@ -151,7 +152,9 @@ def render(snapshot: dict) -> str:
                 value = _money(row[key], pnl)
             color = _color(row[key]) if pnl else INK
             text(x, y, value, 16 if len(value) <= 10 else 14, color, "end", pnl)
-    text(28, 617, "各市场仓位按持仓市值除以该市场权益计算。待交收款已计入权益，暂不可用。", 15, MUTED)
+    note = ("北交所预留现金计入可用现金，暂停期间不参与下单。" if any(row.get("paused") for row in rows)
+            else "各市场仓位按持仓市值除以该市场权益计算。")
+    text(28, 617, note + "待交收款已计入权益，暂不可用。", 15, MUTED)
     if stale:
         text(970, 617, "※ 估值待核验，盈亏为暂估", 15, "#914600", "end", True)
     return "\n".join(svg + ["</g></svg>\n"])

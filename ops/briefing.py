@@ -103,10 +103,12 @@ def capital(pres, p, info):
             left += 876*n
         x=42+i*301
         box(s,x,335,10,10,c)
-        label(s,x+21,323,250,30,f"{m['name']}    {n:.2%}",16,WHITE,True)
+        title = m["name"] + (" · 暂停" if m.get("paused") else "")
+        label(s,x+21,323,250,30,f"{title}    {n:.2%}",16,WHITE,True)
         label(s,x+21,352,260,25,f"{m['equity']:,.2f} 元    ·    盈亏 {money(m['net_pnl'])}",13,FAINT)
     box(s,42,408,876,52,"16464A")
-    note = (f"可用现金  {p['available']:,.2f}     /     股票市值  {p['held']:,.2f}     /     "
+    cash_label = "现金含预留" if any(m.get("paused") for m in p["markets"]) else "可用现金"
+    note = (f"{cash_label}  {p['available']:,.2f}     /     股票市值  {p['held']:,.2f}     /     "
             f"已计权益的待交收款  {p['pending_value']:,.2f}")
     if p.get("stale"):
         note += "     ·     部分待核"
@@ -234,6 +236,9 @@ def process(pres,p,info):
             box(s,x+276,214,19,15,GREEN,MSO_SHAPE.RIGHT_ARROW)
     values=[]
     for m in p["markets"]:
+        if m.get("paused"):
+            values.append(f"{m['name']}  暂停交易")
+            continue
         r=review.get(m["name"],dict(n=0,threshold=.5))
         values.append(f"{m['name']}  {r['n']} 笔  ·  须高于 {r['threshold']:.0%}")
     label(s,42,308,876,27,"已确认的交易笔数与开仓门槛",15,MUTED)
@@ -244,10 +249,11 @@ def process(pres,p,info):
         line="休市时保留既有计划，不补记交易。" if policy else "本期未提供复盘数据。"
     else:
         codes="、".join(dict.fromkeys(x["code"] for x in policy["events"]))
-        line=f"已核 {len(policy['checked'])} / 11 只境内股票的公告标题。"
+        count=policy.get("announcement_count", 11)
+        line=f"已核 {len(policy['checked'])} / {count} 只境内股票的公告标题。"
         if codes:
             line += f"发现 {len(set(codes.split('、')))} 只风险样本，详见日报中的公告链接。"
-        elif len(policy["checked"]) < 11:
+        elif len(policy["checked"]) < count:
             line += "无法核验的标的暂缓新买入。"
         else:
             line += "已核范围内未命中明确风险标题。"

@@ -52,12 +52,21 @@ def assess(row, history, alerts):
     valid = [v for code, v in row["changes"].items() if code in book.NAMES and v is not None]
     fallen = sum(round(v, 10) <= -.03 for v in valid)
     shock = bj._session(trading) and fallen >= 6
-    checked = sorted(set((alerts or {}).get("checked", [])) & UNIVERSE)
-    events = (alerts or {}).get("events", [])
+    paused = bj.paused(day)
+    if paused:
+        row["bj"] = bj.suspended(row["bj"], day)
+        review.pop("北交所", None)
+    universe = frozenset(book.NAMES) if paused else UNIVERSE
+    checked = sorted(set((alerts or {}).get("checked", [])) & universe)
+    events = [e for e in (alerts or {}).get("events", []) if e["code"] in universe]
     policy = dict(day=day, review=review, shock=bool(shock), fallen=fallen,
                   checked=checked, events=events, observed_at=(alerts or {}).get("observed_at"),
                   actions={}, trading_day=bj._session(trading))
+    if paused:
+        policy["announcement_count"] = len(universe)
     for key in ("main", "own", "bj", "hk"):
+        if paused and key == "bj":
+            continue
         state = row[key]
         market = portfolio.MARKETS["main" if key == "own" else key][0]
         record = review[market]
@@ -123,8 +132,13 @@ def summary(row):
     if not policy:
         return ""
     lines = ["## 本期逐日复盘与异常情况", ""]
+    paused = row.get("bj", {}).get("paused")
+    if paused:
+        lines.append("北交所暂停交易，资金独立保留，不参与选股、下单或开仓门槛调整。")
     if policy["trading_day"]:
-        lines.append(f"开仓前已检查 {len(policy['checked'])} / {len(UNIVERSE)} 只沪深与北交所样本的公告。"
+        count = policy.get("announcement_count", len(UNIVERSE))
+        area = "沪深" if paused else "沪深与北交所"
+        lines.append(f"开仓前已检查 {len(policy['checked'])} / {count} 只{area}样本的公告。"
                      "仅覆盖可核验标题，缺失不视为安全。港股通另核验可交易状态。")
         if policy["shock"]:
             lines.append(f"有 {policy['fallen']} 只沪深样本跌幅达到 3%，下一交易日暂停新开仓。")

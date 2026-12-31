@@ -59,6 +59,8 @@ def _opening(opening, seed):
 
 def _plan(row, key):
     day, state = row["day"], row[key]
+    if key == "bj" and state.get("paused"):
+        return _fact(day, key, "decision", "paused", "北交所暂停交易，资金单独保留，不生成买卖计划。")
     code, p = _leader(row, key)
     if day == SEED:
         if code:
@@ -99,6 +101,8 @@ def _plan(row, key):
 
 def _miss(row, prev, key):
     day, state, prior = row["day"], row[key], prev[key]
+    if key == "bj" and state.get("paused"):
+        return
     if not (hk.south if key == "hk" else bj._session)(date.fromisoformat(day)):
         return
     stale = (state.get("report_day" if key == "hk" else "day") != day
@@ -163,7 +167,7 @@ def _policy(row, previous, seen):
             yield _fact(day, key, "decision", "review", "复盘开仓门槛。" + review["reason"],
                         threshold=review["threshold"], n=review["n"])
     if policy.get("shock"):
-        body = f"{policy['fallen']} 只样本跌幅达到 3%，下一交易日暂停三市场新增仓位，不限制卖出。"
+        body = f"{policy['fallen']} 只样本跌幅达到 3%，下一交易日暂停各交易账户新增仓位，不限制卖出。"
         yield _fact(day, "main", "risk", "shock", body)
     for event in policy.get("events", []):
         code, kind, when = event["code"], event["kind"], event["day"]

@@ -15,6 +15,12 @@ TICKERS = {{"SS":"sh", "SZ":"sz", "BJ":"bj"}[s[-2:]] + s[:6]: s for s in LIMITS}
 URL = "https://qt.gtimg.cn/q=" + ",".join(TICKERS)
 
 
+def quote_url(day):
+    if not bj.paused(day):
+        return URL
+    return "https://qt.gtimg.cn/q=" + ",".join(k for k, s in TICKERS.items() if s in ledger.LIMITS)
+
+
 def parse(raw, captured):
     evidence = {}
     if not "0925" <= captured.strftime("%H%M") < "0930":
@@ -22,7 +28,7 @@ def parse(raw, captured):
     for line in raw.decode("gb18030", errors="replace").splitlines():
         symbol, _, data = line.partition('="')
         code = TICKERS.get(symbol.removeprefix("v_"))
-        if not code:
+        if not code or (code in bj.LIMITS and bj.paused(captured.date())):
             continue
         a = data.rstrip('";').split("~")
         try:
@@ -61,7 +67,7 @@ def capture(cache, now):
         if not available(datetime.now(fetch.CN)):
             return
         try:
-            with urlopen(Request(URL, headers={"User-Agent":"Mozilla/5.0"}), timeout=4) as r:
+            with urlopen(Request(quote_url(now.date()), headers={"User-Agent":"Mozilla/5.0"}), timeout=4) as r:
                 raw = r.read()
         except (OSError, HTTPException) as exc:
             if attempt or not fetch.transport_error(exc):
